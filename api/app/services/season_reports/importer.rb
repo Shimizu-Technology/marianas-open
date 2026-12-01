@@ -67,6 +67,11 @@ module SeasonReports
           @warnings << "The #{year} report was published and is now unpublished. Publish it again after review."
         end
 
+        # A missing or null list clears it; anything that isn't a list must not quietly erase saved rows.
+        %w[sections items].each do |key|
+          raise Error, "\"#{key}\" must be a list" unless @data[key].nil? || @data[key].is_a?(Array)
+        end
+
         # The file is the whole draft: omitted text clears. pdf_public stays an admin choice unless given.
         report.assign_attributes(REPORT_FIELDS.index_with { |field| @data[field] })
         # Only a missing or null list clears; false or any other non-list fails validation.

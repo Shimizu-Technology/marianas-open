@@ -241,6 +241,72 @@ class SeasonReportsApiTest < ActionDispatch::IntegrationTest
     assert_not @report.reload.pdf.attached?
   end
 
+  # Temporarily replaces one method on one object, then restores it.
+  def overriding(object, name, impl)
+    original = object.method(name)
+    object.define_singleton_method(name, &impl)
+    yield
+  ensure
+    object.singleton_class.remove_method(name)
+    object.define_singleton_method(name, original) unless object.respond_to?(name)
+  end
+
+  test "a file replacement and its revision move together" do
+    post "/api/v1/admin/season-reports/#{@report.id}/upload_pdf", headers: auth(@staff), params: { file: upload("%PDF-1.4 first", "application/pdf", "first.pdf") }
+    first = @report.reload.pdf.blob
+    loaded = admin_revision
+
+    # If the revision can't move, the new file must not be attached either.
+    blobs_before = ActiveStorage::Blob.count
+    overriding(SeasonReport, :bump_content_revision!, ->(_id) { raise ActiveRecord::StatementInvalid, "revision write failed" }) do
+      assert_raises(ActiveRecord::StatementInvalid) do
+        post "/api/v1/admin/season-reports/#{@report.id}/upload_pdf", headers: auth(@staff), params: { file: upload("%PDF-1.4 second", "application/pdf", "second.pdf") }
+      end
+    end
+    assert_equal first.id, @report.reload.pdf.blob.id, "the first PDF stays attached"
+    assert stored?(first)
+    assert_equal blobs_before, ActiveStorage::Blob.count, "the staged upload is cleaned up"
+
+    post "/api/v1/admin/season-reports/#{@report.id}/upload_pdf", headers: auth(@staff), params: { file: upload("%PDF-1.4 second", "application/pdf", "second.pdf") }
+    assert_response :success
+    publish_with(loaded)
+    assert_response :conflict
+    assert_not @report.reload.published?
+  end
+
+  test "a failed upload leaves the current file in place" do
+    post "/api/v1/admin/season-reports/#{@report.id}/upload_pdf", headers: auth(@staff), params: { file: upload("%PDF-1.4 first", "application/pdf", "first.pdf") }
+    first = @report.reload.pdf.blob
+    revision = admin_revision
+
+    overriding(ActiveStorage::Blob, :create_and_upload!, ->(**) { raise IOError, "upload failed" }) do
+      post "/api/v1/admin/season-reports/#{@report.id}/upload_pdf", headers: auth(@staff), params: { file: upload("%PDF-1.4 second", "application/pdf", "second.pdf") }
+    end
+    assert_response :bad_gateway
+    assert_equal first.id, @report.reload.pdf.blob.id
+    assert stored?(first)
+    assert_equal revision, admin_revision
+  end
+
+  test "a failed storage delete keeps the attachment so Remove can be retried" do
+    post "/api/v1/admin/season-reports/#{@report.id}/upload_pdf", headers: auth(@staff), params: { file: upload("%PDF-1.4 first", "application/pdf", "first.pdf") }
+    @report.update!(pdf_public: true)
+    blob = @report.reload.pdf.blob
+
+    overriding(blob.service, :delete, ->(_key) { raise IOError, "storage unavailable" }) do
+      delete "/api/v1/admin/season-reports/#{@report.id}/remove_pdf", headers: auth(@staff)
+    end
+    assert_response :bad_gateway
+    assert @report.reload.pdf.attached?, "the attachment is kept"
+    assert @report.pdf_public?, "nothing else changed"
+
+    delete "/api/v1/admin/season-reports/#{@report.id}/remove_pdf", headers: auth(@staff)
+    assert_response :success
+    assert_not stored?(blob)
+    assert_not @report.reload.pdf.attached?
+    assert_not @report.pdf_public?
+  end
+
   test "removing or replacing the cover deletes the old image at once" do
     post "/api/v1/admin/season-reports/#{@report.id}/upload_cover", headers: auth(@staff), params: { image: upload(PNG, "image/png", "first.png") }
     first = @report.reload.cover_image.blob

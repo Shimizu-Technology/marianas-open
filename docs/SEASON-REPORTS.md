@@ -26,14 +26,14 @@ The PDF download appears only when a PDF is attached **and** "Show a download bu
 
 **Hiding is not revoking.** Unpublishing the report or turning off "Show a download button" stops new links at once. A link issued in the last 5 minutes keeps working until it expires, and anyone who already downloaded the file keeps their copy. The stored file also stays in the bucket, which serves objects by unsigned URL (the site's image pattern in `HasImageUrl`), so someone who learned its object URL some other way could still fetch it.
 
-**To revoke a file, remove it in admin.** Removing or replacing the PDF or the cover deletes the old file from storage right away, in the same request (`has_one_attached … dependent: :purge`, not a background job), so its object URL and any signed link to it stop working. Upload a replacement if the report still needs one. Making the bucket itself private would need an infrastructure change and is out of scope here. The cover image is public on purpose.
+**To revoke a file, remove it in admin.** Removing or replacing the PDF or the cover deletes the old file from storage right away, in the same request (`has_one_attached … dependent: :purge`, not a background job), so its object URL and any signed link to it stop working. Upload a replacement if the report still needs one. A replacement is uploaded to storage before it touches the report, then swapped in together with the report's revision, so a failed upload leaves the current file in place and a publish holding the old revision gets the "changed since you loaded it" message. Removal deletes the stored object first; if storage refuses, the attachment is kept and Remove can simply be tried again. Making the bucket itself private would need an infrastructure change and is out of scope here. The cover image is public on purpose.
 
 ## Loading a draft from JSON
 
 Use the importer to load a draft that a person then reviews in admin. It:
 
 - creates or updates the report for `year`;
-- replaces its sections and timeline items with the file's lists, updating rows in place so a rerun of the same file changes nothing and queues no new translations;
+- replaces its sections and timeline items with the file's lists (`sections` and `items` must be lists; a missing or `null` list clears them, anything else stops the import), updating rows in place so a rerun of the same file changes nothing and queues no new translations;
 - links `event_slug` to the matching event. An unknown slug is a warning and the item is saved without a link, but only if the item has its own `name`; without one, the import stops with an error naming the item number and slug. A slug for a draft event also needs its own `name`, because draft names are never copied into the report;
 - never publishes. It refuses to touch a published report unless you pass `UNPUBLISH=1`, which takes the report offline before importing. The check runs on the locked report row inside the import transaction, so a publish that lands mid-import is never overwritten.
 

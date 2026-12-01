@@ -76,13 +76,8 @@ module Api
           attach(:cover_image, params[:image], "No image provided")
         end
 
-        # purge deletes the stored object now, so its public object URL stops working.
         def remove_cover
-          if @report.cover_image.attached?
-            @report.cover_image.purge
-            @report.bump_content_revision!
-          end
-          render_report
+          remove_file(:cover_image)
         end
 
         def upload_pdf
@@ -90,12 +85,7 @@ module Api
         end
 
         def remove_pdf
-          if @report.pdf.attached?
-            @report.pdf.purge
-            @report.bump_content_revision!
-          end
-          @report.update!(pdf_public: false)
-          render_report
+          remove_file(:pdf) { @report.update!(pdf_public: false) }
         end
 
         private
@@ -138,12 +128,57 @@ module Api
           upload.tempfile.rewind
           return render_errors_list([ "#{rule[:label]} must be #{rule[:description]}" ]) unless rule[:types].include?(content_type)
 
-          # Replacing a file purges the old one when the save commits (dependent: :purge).
-          attached = @report.public_send(name).attach(io: upload.tempfile, filename: upload.original_filename.presence || "upload",
-            content_type: content_type, identify: false)
-          return render_errors(@report) unless attached
+          # Upload before touching the report, so a storage failure leaves the current file in place.
+          begin
+            blob = ActiveStorage::Blob.create_and_upload!(io: upload.tempfile,
+              filename: upload.original_filename.presence || "upload", content_type: content_type, identify: false)
+          rescue StandardError => e
+            Rails.logger.error("[SeasonReports] could not upload #{name}: #{e.class}: #{e.message}")
+            return render json: { error: "Couldn't upload the file. Please try again." }, status: :bad_gateway
+          end
 
-          @report.bump_content_revision!
+          # Swap the file and move the revision together under the row lock that publish! takes,
+          # so a publish holding the old revision can never go out with the new file.
+          # Replacing a file purges the old one when the save commits (dependent: :purge).
+          attached = false
+          begin
+            @report.with_lock do
+              attached = @report.public_send(name).attach(blob)
+              raise ActiveRecord::Rollback unless attached
+
+              @report.bump_content_revision!
+            end
+          rescue StandardError
+            blob.purge
+            raise
+          end
+          return render_report if attached
+
+          errors = @report.errors.full_messages
+          blob.purge
+          render_errors_list(errors.presence || [ "#{rule[:label]} could not be saved" ])
+        end
+
+        # Delete the stored object first: if storage refuses, nothing else changes and Remove can be
+        # retried. Then drop the attachment and move the revision under the publish row lock.
+        def remove_file(name)
+          attachment = @report.public_send(name)
+          if attachment.attached?
+            blob = attachment.blob
+            begin
+              blob.service.delete(blob.key)
+            rescue StandardError => e
+              Rails.logger.error("[SeasonReports] could not delete #{name} blob #{blob.id}: #{e.class}: #{e.message}")
+              return render json: { error: "Couldn't delete the file from storage. Please try again." }, status: :bad_gateway
+            end
+            @report.with_lock do
+              @report.public_send(name).purge
+              yield if block_given?
+              @report.bump_content_revision!
+            end
+          elsif block_given?
+            yield
+          end
           render_report
         end
 

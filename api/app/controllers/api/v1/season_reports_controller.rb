@@ -4,8 +4,10 @@ module Api
       include ActiveStorage::SetCurrent
 
       def index
-        reports = SeasonReport.published.newest_first.with_attached_cover_image
-        render json: { season_reports: reports.map(&:summary_json) }
+        json = SeasonReport.consistent_read do
+          SeasonReport.published.newest_first.with_attached_cover_image.map(&:summary_json)
+        end
+        render json: { season_reports: json }
       end
 
       def status
@@ -27,12 +29,16 @@ module Api
 
       # Checked on every request so unpublishing or hiding the PDF takes effect at once.
       def pdf
-        report = published_report
-        return render json: { error: "Report PDF not found" }, status: :not_found unless report&.pdf_available?
+        # Publication, the PDF switch and the attachment all come from one snapshot.
+        link = SeasonReport.consistent_read do
+          report = published_report
+          report.pdf_download_url if report&.pdf_available?
+        end
+        return render json: { error: "Report PDF not found" }, status: :not_found unless link
 
         # The signed link is per request; no shared or browser cache may keep the redirect.
         response.headers["Cache-Control"] = "private, no-store"
-        redirect_to report.pdf_download_url, allow_other_host: true
+        redirect_to link, allow_other_host: true
       end
 
       private

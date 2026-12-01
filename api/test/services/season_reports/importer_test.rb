@@ -53,6 +53,17 @@ class SeasonReports::ImporterTest < ActiveSupport::TestCase
     assert_equal stamps.map(&:to_i), report.items.map { |item| item.updated_at.to_i }
   end
 
+  test "sections or items that aren't lists fail without touching saved rows" do
+    SeasonReports::Importer.call(@data)
+    %w[sections items].each do |key|
+      error = assert_raises(SeasonReports::Importer::Error) { SeasonReports::Importer.call(@data.merge(key => {})) }
+      assert_match "\"#{key}\" must be a list", error.message
+    end
+    report = SeasonReport.find_by!(year: 2031)
+    assert_equal 2, report.sections.count
+    assert_equal 3, report.items.count
+  end
+
   test "replaces sections and items and clears omitted fields" do
     SeasonReports::Importer.call(@data)
     @data["subtitle"] = nil
