@@ -291,6 +291,9 @@ export default function SeasonReportView({ report, onDownloadPdf }: { report: Se
             <ScrollReveal>
               <h2 id="report-timeline-heading" className="font-heading text-2xl font-black uppercase sm:text-3xl">{t('reports.timelineTitle')}</h2>
               <p className="mt-3 max-w-2xl text-text-secondary">{t('reports.timelineIntro')}</p>
+              {report.items.some(item => !item.local_attendance?.trim() || !item.visitor_attendance?.trim()) && (
+                <p className="mt-2 text-sm text-text-muted" aria-hidden="true">— {t('reports.notReported')}</p>
+              )}
             </ScrollReveal>
             <div className="mt-10">
               <Timeline items={report.items} />

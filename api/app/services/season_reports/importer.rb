@@ -77,8 +77,10 @@ module SeasonReports
         # Only a missing or null list clears; false or any other non-list fails validation.
         report.highlights = @data["highlights"].nil? ? [] : @data["highlights"]
         if @data.key?("pdf_public")
+          # Only JSON true/false: Rails would read a string like "no" as true and show the download.
+          raise Error, "pdf_public must be true or false" unless [ true, false ].include?(@data["pdf_public"])
+
           report.pdf_public = @data["pdf_public"]
-          raise Error, "pdf_public must be true or false" if report.pdf_public.nil?
         end
         report.published = false
         save!(report, "report")

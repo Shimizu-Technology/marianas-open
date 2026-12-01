@@ -206,5 +206,11 @@ class SeasonReports::ImporterTest < ActiveSupport::TestCase
     assert report.reload.pdf_public, "an omitted key keeps the stored value"
     SeasonReports::Importer.call(@data.merge("pdf_public" => false))
     assert_not report.reload.pdf_public
+
+    [ "no", "false", 0 ].each do |bad|
+      error = assert_raises(SeasonReports::Importer::Error) { SeasonReports::Importer.call(@data.merge("pdf_public" => bad)) }
+      assert_equal "pdf_public must be true or false", error.message
+    end
+    assert_not report.reload.pdf_public
   end
 end
