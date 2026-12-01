@@ -14,7 +14,8 @@
     "teams": "团队",
     "impact": "社会贡献",
     "admin": "管理",
-    "language": "语言"
+    "language": "语言",
+    "seasonReport": "赛季报告"
   },
   "pastEvents": {
     "badge": "赛事档案",
@@ -870,5 +871,40 @@
     "partnerTitle": "成为我们的合作伙伴",
     "partnerDescription": "有兴趣赞助 Marianas Open 吗？与我们一起推动这项运动的发展，为社区带来积极影响。",
     "contact": "联系我们"
+  },
+  "reports": {
+    "badge": "赛季报告",
+    "indexTitle": "历年赛季报告",
+    "indexDescription": "马里亚纳运动柔术联合会报告的每个赛季的赛事、社区项目和参与人数。",
+    "empty": "目前还没有发布赛季报告。",
+    "readReport": "阅读报告",
+    "downloadPdf": "下载完整报告（PDF）",
+    "highlights": "赛季亮点",
+    "contents": "报告目录",
+    "timelineTitle": "赛季时间线",
+    "timelineIntro": "整个赛季的赛事、社区活动和宣传活动。",
+    "columns": {
+      "date": "日期",
+      "event": "赛事或活动",
+      "local": "本地参与人数",
+      "visitors": "访客和参赛者"
+    },
+    "kinds": {
+      "tournament": "赛事",
+      "activity": "活动",
+      "campaign": "宣传活动"
+    },
+    "notReported": "未报告",
+    "attendanceNote": "参与人数由MSJJF提供。",
+    "attendanceAwayNote": "在关岛以外举办的赛事，数字为该赛事的现场人数，而非前往关岛的访客人数。",
+    "eventPage": "赛事页面",
+    "photos": "照片",
+    "photosTitle": "赛季精彩瞬间",
+    "seeAllPhotos": "查看{{event}}的全部照片",
+    "loadError": "无法加载报告，请重试。",
+    "retry": "重试",
+    "allReports": "全部赛季报告",
+    "homeEyebrow": "赛季回顾",
+    "homeTitle": "{{year}}赛季回顾"
   }
 }

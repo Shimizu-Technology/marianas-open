@@ -4,6 +4,7 @@ import { Link, NavLink, Outlet } from 'react-router-dom'
 import {
   ArrowLeft,
   BarChart3,
+  BookOpen,
   Building2,
   CalendarDays,
   FileText,
@@ -72,6 +73,7 @@ const navSections: NavSection[] = [
       { to: '/admin/content', icon: FileText, label: 'Content' },
       { to: '/admin/announcements', icon: Megaphone, label: 'Announcements' },
       { to: '/admin/impact', icon: BarChart3, label: 'Impact' },
+      { to: '/admin/reports', icon: BookOpen, label: 'Season reports' },
     ],
   },
   {

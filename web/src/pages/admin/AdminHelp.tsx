@@ -25,6 +25,11 @@ const guides = [
     'Add the YouTube URL, title and event, then set the category and other details. Save when ready. Featured videos receive a featured position.',
     'Unavailable videos are hidden automatically after repeated failures. Use Unavailable only (hidden) to find them. Check now queues another availability check. Open the video on YouTube to confirm, then replace its URL or remove the entry if needed.',
   ] },
+  { id: 'reports', title: 'Publish the yearly season report', href: '/admin/reports', action: 'Open Season reports', steps: [
+    'Open Season reports and open the year, or select New season report. A new or imported report starts as a draft that only signed-in staff can see.',
+    'Check the title, introduction and highlight numbers, then Save. Add or edit sections and timeline items; use the arrows to change their order. For a tournament, choose its event so the report links to the event page and its photos. Type attendance exactly as it should appear, for example “2,000+”.',
+    'Upload a cover photo and, if you have one, the report PDF. Tick the download option only when the PDF is ready for the public. Select Preview to see the page as visitors will, then Publish. Unpublish hides it again. Translations update automatically a few minutes after you save.',
+  ] },
   { id: 'users', title: 'Invite a staff member or viewer', href: '/admin/users', action: 'Open Users (administrators only)', steps: [
     'An administrator opens Users, selects Invite user, enters the person’s email and chooses a role. Staff can manage content. Viewer can read the shared admin pages but cannot make changes. Admin can also manage access and approve protected reviews.',
     'The person must use the invitation email link to join. Check the invitation status; if the invitation is still pending, resend it from Users. If sending fails, ask Shimizu Technology to check the invitation and email settings.',

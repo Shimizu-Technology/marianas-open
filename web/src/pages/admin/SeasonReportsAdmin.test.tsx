@@ -1,0 +1,96 @@
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { MemoryRouter, Route, Routes } from 'react-router-dom'
+import SeasonReportsAdmin from './SeasonReportsAdmin'
+import { AdminAccessContext } from '../../contexts/AdminAccessContext'
+import { api, type SeasonReport } from '../../services/api'
+
+vi.mock('../../services/api', () => ({ api: { admin: {
+  getSeasonReports: vi.fn(), getSeasonReport: vi.fn(), updateSeasonReport: vi.fn(), setSeasonReportPublished: vi.fn(),
+  saveSeasonReportSection: vi.fn(), saveSeasonReportItem: vi.fn(), reorderSeasonReportEntries: vi.fn(), getEvents: vi.fn(),
+  createSeasonReport: vi.fn(),
+} } }))
+
+function draft(overrides: Partial<SeasonReport> = {}): SeasonReport {
+  return {
+    id: 7, year: 2031, title: 'Sample season', subtitle: null, summary: 'Sample intro.', cover_image_url: null, published_at: null,
+    published: false, pdf_public: false, pdf_url: null, pdf_filename: null, highlights: [{ value: '9+', label: 'sample countries' }],
+    sections: [{ id: 1, heading: 'Overview', body: 'Sample', position: 0 }, { id: 2, heading: 'Goals', body: null, position: 1 }],
+    items: [], photos: [], ...overrides,
+  }
+}
+
+function renderAdmin(readOnly: boolean, path = '/admin/reports?edit=7') {
+  return render(
+    <AdminAccessContext.Provider value={{ readOnly }}>
+      <MemoryRouter initialEntries={[path]}><Routes><Route path="/admin/reports" element={<SeasonReportsAdmin />} /></Routes></MemoryRouter>
+    </AdminAccessContext.Provider>
+  )
+}
+
+beforeEach(() => {
+  vi.mocked(api.admin.getSeasonReport).mockResolvedValue({ season_report: draft() })
+  vi.mocked(api.admin.getEvents).mockResolvedValue({ events: [{ id: 5, name: 'Sample Pro Cup', date: '2031-03-08', status: 'completed' }] as never })
+})
+afterEach(cleanup)
+
+it('lets viewers read and preview a draft without changing it', async () => {
+  await act(async () => { renderAdmin(true) })
+  expect(screen.getByRole('heading', { name: '2031 season report' })).toBeTruthy()
+  expect(screen.getByText('Draft · not public')).toBeTruthy()
+  expect(screen.getByRole('link', { name: 'Preview' }).getAttribute('href')).toBe('/admin/reports/7/preview')
+  expect((screen.getByRole('button', { name: 'Publish' }) as HTMLButtonElement).disabled).toBe(true)
+  expect(screen.getByLabelText('Title').matches(':disabled')).toBe(true)
+  expect((screen.getByRole('button', { name: 'Add section' }) as HTMLButtonElement).disabled).toBe(true)
+  fireEvent.click(screen.getByRole('button', { name: 'View Overview' }))
+  expect(screen.getByLabelText('Heading').matches(':disabled')).toBe(true)
+  fireEvent.click(screen.getByRole('button', { name: 'Close' }))
+  expect(screen.queryByLabelText('Heading')).toBeNull()
+})
+
+it('saves details, blocks publishing with unsaved changes, then publishes after confirmation', async () => {
+  vi.mocked(api.admin.updateSeasonReport).mockImplementation(async (_id, data) => ({ season_report: draft({ title: data.title as string }) }))
+  vi.mocked(api.admin.setSeasonReportPublished).mockResolvedValue({ season_report: draft({ title: 'Renamed season', published: true }) })
+  await act(async () => { renderAdmin(false) })
+
+  fireEvent.change(screen.getByLabelText('Title'), { target: { value: 'Renamed season' } })
+  expect((screen.getByRole('button', { name: 'Publish' }) as HTMLButtonElement).disabled).toBe(true)
+  expect(screen.getByText('Save your changes before publishing.')).toBeTruthy()
+  await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Save' })) })
+  expect(api.admin.updateSeasonReport).toHaveBeenCalledWith(7, expect.objectContaining({ title: 'Renamed season', highlights: [{ value: '9+', label: 'sample countries' }] }))
+
+  fireEvent.click(screen.getByRole('button', { name: 'Publish' }))
+  const dialog = screen.getByRole('alertdialog', { name: 'Publish report' })
+  await act(async () => { fireEvent.click(within(dialog).getByRole('button', { name: 'Publish now' })) })
+  expect(api.admin.setSeasonReportPublished).toHaveBeenCalledWith(7, true)
+  expect(screen.getByText('Published')).toBeTruthy()
+  expect(screen.getByRole('link', { name: 'Live page' }).getAttribute('href')).toBe('/reports/2031')
+})
+
+it('reorders sections and adds a linked tournament to the timeline', async () => {
+  vi.mocked(api.admin.reorderSeasonReportEntries).mockResolvedValue(undefined)
+  vi.mocked(api.admin.saveSeasonReportItem).mockResolvedValue({ item: {} as never })
+  await act(async () => { renderAdmin(false) })
+
+  await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Move Goals up' })) })
+  expect(api.admin.reorderSeasonReportEntries).toHaveBeenCalledWith(7, 'sections', [2, 1])
+
+  fireEvent.click(screen.getByRole('button', { name: 'Add timeline item' }))
+  fireEvent.change(screen.getByLabelText('Event on this site'), { target: { value: '5' } })
+  expect((screen.getByLabelText('Name') as HTMLInputElement).value).toBe('Sample Pro Cup')
+  fireEvent.change(screen.getByLabelText('Local attendance'), { target: { value: '2,000+' } })
+  await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Save timeline item' })) })
+  expect(api.admin.saveSeasonReportItem).toHaveBeenCalledWith(7, expect.objectContaining({ kind: 'tournament', event_id: 5, name: 'Sample Pro Cup', local_attendance: '2,000+' }), undefined)
+})
+
+it('creates a new draft from the list', async () => {
+  vi.mocked(api.admin.getSeasonReports).mockResolvedValue({ season_reports: [] })
+  vi.mocked(api.admin.createSeasonReport).mockResolvedValue({ season_report: draft() })
+  await act(async () => { renderAdmin(false, '/admin/reports') })
+  expect(screen.getByText(/No season reports yet/)).toBeTruthy()
+  fireEvent.click(screen.getByRole('button', { name: 'New season report' }))
+  fireEvent.change(screen.getByLabelText('Year'), { target: { value: '2031' } })
+  await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Create draft' })) })
+  expect(api.admin.createSeasonReport).toHaveBeenCalledWith({ year: 2031, title: '2031 season in review' })
+  expect(screen.getByRole('heading', { name: '2031 season report' })).toBeTruthy()
+})

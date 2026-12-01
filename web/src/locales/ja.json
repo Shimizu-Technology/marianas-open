@@ -14,7 +14,8 @@
     "teams": "チーム",
     "impact": "社会貢献",
     "admin": "管理",
-    "language": "言語"
+    "language": "言語",
+    "seasonReport": "シーズンレポート"
   },
   "pastEvents": {
     "badge": "イベントアーカイブ",
@@ -870,5 +871,40 @@
     "partnerTitle": "パートナーになりませんか",
     "partnerDescription": "Marianas Openのスポンサーにご興味はありませんか。競技の発展と地域社会への貢献に、ぜひご協力ください。",
     "contact": "お問い合わせ"
+  },
+  "reports": {
+    "badge": "シーズンレポート",
+    "indexTitle": "シーズンレポート一覧",
+    "indexDescription": "マリアナ・スポーツ柔術連盟が報告した、各シーズンの大会、地域プログラム、来場者数です。",
+    "empty": "公開されているシーズンレポートはまだありません。",
+    "readReport": "レポートを読む",
+    "downloadPdf": "レポート全文をダウンロード（PDF）",
+    "highlights": "シーズンのハイライト",
+    "contents": "このレポートの内容",
+    "timelineTitle": "シーズンの歩み",
+    "timelineIntro": "シーズンを通じた大会、地域活動、キャンペーン。",
+    "columns": {
+      "date": "日付",
+      "event": "大会・活動",
+      "local": "地元の来場者数",
+      "visitors": "来訪者・参加者"
+    },
+    "kinds": {
+      "tournament": "大会",
+      "activity": "活動",
+      "campaign": "キャンペーン"
+    },
+    "notReported": "報告なし",
+    "attendanceNote": "来場者数はMSJJFの報告によるものです。",
+    "attendanceAwayNote": "グアム以外で開催された大会の数値は、その大会の来場者数であり、グアムへの来訪者数ではありません。",
+    "eventPage": "大会ページ",
+    "photos": "写真",
+    "photosTitle": "シーズンの写真",
+    "seeAllPhotos": "{{event}}の写真をすべて見る",
+    "loadError": "レポートを読み込めませんでした。もう一度お試しください。",
+    "retry": "再試行",
+    "allReports": "すべてのシーズンレポート",
+    "homeEyebrow": "シーズンの振り返り",
+    "homeTitle": "{{year}}年シーズンの振り返り"
   }
 }

@@ -14,7 +14,8 @@
     "teams": "團隊",
     "impact": "社會貢獻",
     "admin": "管理",
-    "language": "語言"
+    "language": "語言",
+    "seasonReport": "賽季報告"
   },
   "pastEvents": {
     "badge": "活動檔案",
@@ -870,5 +871,40 @@
     "partnerTitle": "成為我們的合作夥伴",
     "partnerDescription": "有興趣贊助 Marianas Open 嗎？與我們一起推動這項運動的發展，為社區帶來正面影響。",
     "contact": "聯絡我們"
+  },
+  "reports": {
+    "badge": "賽季報告",
+    "indexTitle": "歷年賽季報告",
+    "indexDescription": "馬里亞納運動柔術聯合會報告的每個賽季的賽事、社區計畫和參與人數。",
+    "empty": "目前還沒有發布賽季報告。",
+    "readReport": "閱讀報告",
+    "downloadPdf": "下載完整報告（PDF）",
+    "highlights": "賽季亮點",
+    "contents": "報告目錄",
+    "timelineTitle": "賽季時間軸",
+    "timelineIntro": "整個賽季的賽事、社區活動和宣傳活動。",
+    "columns": {
+      "date": "日期",
+      "event": "賽事或活動",
+      "local": "本地參與人數",
+      "visitors": "訪客和參賽者"
+    },
+    "kinds": {
+      "tournament": "賽事",
+      "activity": "活動",
+      "campaign": "宣傳活動"
+    },
+    "notReported": "未報告",
+    "attendanceNote": "參與人數由MSJJF提供。",
+    "attendanceAwayNote": "在關島以外舉辦的賽事，數字為該賽事的現場人數，而非前往關島的訪客人數。",
+    "eventPage": "賽事頁面",
+    "photos": "照片",
+    "photosTitle": "賽季精彩瞬間",
+    "seeAllPhotos": "查看{{event}}的全部照片",
+    "loadError": "無法載入報告，請重試。",
+    "retry": "重試",
+    "allReports": "全部賽季報告",
+    "homeEyebrow": "賽季回顧",
+    "homeTitle": "{{year}}賽季回顧"
   }
 }

@@ -14,7 +14,8 @@
     "teams": "Teams",
     "impact": "Impact",
     "admin": "Admin",
-    "language": "Language"
+    "language": "Language",
+    "seasonReport": "Season Report"
   },
   "pastEvents": {
     "badge": "Event Archive",
@@ -870,5 +871,40 @@
     "partnerTitle": "Partner With Us",
     "partnerDescription": "Interested in sponsoring the Marianas Open? Join us in growing the sport and making a positive impact on our community.",
     "contact": "Get in Touch"
+  },
+  "reports": {
+    "badge": "Season report",
+    "indexTitle": "Season reports",
+    "indexDescription": "Each season's tournaments, community programs and attendance, as reported by the Marianas Sports Jiu-Jitsu Federation.",
+    "empty": "No season reports have been published yet.",
+    "readReport": "Read the report",
+    "downloadPdf": "Download the full report (PDF)",
+    "highlights": "Season highlights",
+    "contents": "In this report",
+    "timelineTitle": "Season timeline",
+    "timelineIntro": "Tournaments, community activities and campaigns across the season.",
+    "columns": {
+      "date": "Date",
+      "event": "Event or activity",
+      "local": "Local attendance",
+      "visitors": "Visitors and participants"
+    },
+    "kinds": {
+      "tournament": "Tournament",
+      "activity": "Activity",
+      "campaign": "Campaign"
+    },
+    "notReported": "Not reported",
+    "attendanceNote": "Attendance figures as reported by MSJJF.",
+    "attendanceAwayNote": "For tournaments held outside Guam, the figures count people at that event, not visitors to Guam.",
+    "eventPage": "Event page",
+    "photos": "Photos",
+    "photosTitle": "From the season",
+    "seeAllPhotos": "See all {{event}} photos",
+    "loadError": "The report could not be loaded. Please try again.",
+    "retry": "Try again",
+    "allReports": "All season reports",
+    "homeEyebrow": "Season in review",
+    "homeTitle": "The {{year}} season in review"
   }
 }

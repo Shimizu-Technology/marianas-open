@@ -892,6 +892,124 @@ export interface ImpactData {
   roi: ImpactROI;
 }
 
+export type SeasonReportItemKind = 'tournament' | 'activity' | 'campaign';
+
+export interface SeasonReportHighlight {
+  value: string;
+  label: string;
+}
+
+export interface SeasonReportSection {
+  id: number;
+  heading: string;
+  body: string | null;
+  position: number;
+  translations?: TranslationsBlob;
+  translation_status?: TranslationStatus;
+}
+
+export interface SeasonReportLinkedEvent {
+  id: number;
+  slug: string;
+  name: string;
+  status: string;
+  date: string | null;
+  translations?: TranslationsBlob;
+  gallery_images_count: number;
+}
+
+export interface SeasonReportItem {
+  id: number;
+  kind: SeasonReportItemKind;
+  event_id: number | null;
+  event: SeasonReportLinkedEvent | null;
+  name: string;
+  date_text: string | null;
+  start_date: string | null;
+  end_date: string | null;
+  location: string | null;
+  local_attendance: string | null;
+  visitor_attendance: string | null;
+  notes: string | null;
+  position: number;
+  translations?: TranslationsBlob;
+  translation_status?: TranslationStatus;
+}
+
+export interface SeasonReportPhoto {
+  id: number;
+  alt_text: string | null;
+  caption: string | null;
+  width: number | null;
+  height: number | null;
+  image_url: string | null;
+  thumbnail_url: string | null;
+  large_url: string | null;
+  event_slug: string;
+  event_name: string;
+  event_translations?: TranslationsBlob;
+}
+
+export interface SeasonReportSummary {
+  id: number;
+  year: number;
+  title: string;
+  subtitle: string | null;
+  summary: string | null;
+  cover_image_url: string | null;
+  published_at: string | null;
+  translations?: TranslationsBlob;
+}
+
+export interface SeasonReport extends SeasonReportSummary {
+  highlights: SeasonReportHighlight[];
+  pdf_url: string | null;
+  pdf_public: boolean;
+  published: boolean;
+  sections: SeasonReportSection[];
+  items: SeasonReportItem[];
+  photos: SeasonReportPhoto[];
+  pdf_filename?: string | null;
+  translation_status?: TranslationStatus;
+  updated_at?: string;
+}
+
+export interface AdminSeasonReportListItem extends SeasonReportSummary {
+  published: boolean;
+  sections_count: number;
+  items_count: number;
+  updated_at: string;
+}
+
+export interface SeasonReportStatus {
+  visible: boolean;
+  latest: { year: number; title: string; translations?: TranslationsBlob } | null;
+}
+
+export interface SeasonReportFormData {
+  year: number;
+  title: string;
+  subtitle: string;
+  summary: string;
+  highlights: SeasonReportHighlight[];
+  pdf_public: boolean;
+}
+
+export type SeasonReportSectionFormData = Pick<SeasonReportSection, 'heading'> & { body: string };
+
+export interface SeasonReportItemFormData {
+  kind: SeasonReportItemKind;
+  event_id: number | null;
+  name: string;
+  date_text: string;
+  start_date: string;
+  end_date: string;
+  location: string;
+  local_attendance: string;
+  visitor_attendance: string;
+  notes: string;
+}
+
 async function authHeaders(requireAuth: boolean, skipCache = false) {
   const headers: Record<string, string> = {};
 
@@ -1074,6 +1192,10 @@ export const api = {
   },
   getImpactData: () => fetchApi<ImpactData>('/api/v1/impact'),
   getImpactStatus: () => fetchApi<{ visible: boolean }>('/api/v1/impact/status'),
+  getSeasonReports: () => fetchApi<{ season_reports: SeasonReportSummary[] }>('/api/v1/season-reports'),
+  getSeasonReportStatus: () => fetchApi<SeasonReportStatus>('/api/v1/season-reports/status'),
+  getSeasonReport: (year: string | number) =>
+    fetchApi<{ season_report: SeasonReport }>(`/api/v1/season-reports/${encodeURIComponent(String(year))}`),
 
   // Auth
   getCurrentUser: () => {
@@ -1498,6 +1620,57 @@ export const api = {
       fetchApi<{ impact_configuration: ImpactConfiguration }>('/api/v1/admin/impact-configuration', {
         method: 'PATCH',
         body: JSON.stringify(data),
+      }, true),
+
+    // Season reports
+    getSeasonReports: () =>
+      fetchApi<{ season_reports: AdminSeasonReportListItem[] }>('/api/v1/admin/season-reports', {}, true),
+    getSeasonReport: (id: number) =>
+      fetchApi<{ season_report: SeasonReport }>(`/api/v1/admin/season-reports/${id}`, {}, true),
+    createSeasonReport: (data: Partial<SeasonReportFormData>) =>
+      fetchApi<{ season_report: SeasonReport }>('/api/v1/admin/season-reports', {
+        method: 'POST',
+        body: JSON.stringify(data),
+      }, true),
+    updateSeasonReport: (id: number, data: Partial<SeasonReportFormData>) =>
+      fetchApi<{ season_report: SeasonReport }>(`/api/v1/admin/season-reports/${id}`, {
+        method: 'PATCH',
+        body: JSON.stringify(data),
+      }, true),
+    deleteSeasonReport: (id: number) =>
+      fetchApi<void>(`/api/v1/admin/season-reports/${id}`, { method: 'DELETE' }, true),
+    setSeasonReportPublished: (id: number, published: boolean) =>
+      fetchApi<{ season_report: SeasonReport }>(`/api/v1/admin/season-reports/${id}/${published ? 'publish' : 'unpublish'}`, { method: 'POST' }, true),
+    uploadSeasonReportCover: (id: number, file: File) => {
+      const formData = new FormData();
+      formData.append('image', file);
+      return fetchApiUpload<{ season_report: SeasonReport }>(`/api/v1/admin/season-reports/${id}/upload_cover`, formData);
+    },
+    removeSeasonReportCover: (id: number) =>
+      fetchApi<{ season_report: SeasonReport }>(`/api/v1/admin/season-reports/${id}/remove_cover`, { method: 'DELETE' }, true),
+    uploadSeasonReportPdf: (id: number, file: File) => {
+      const formData = new FormData();
+      formData.append('file', file);
+      return fetchApiUpload<{ season_report: SeasonReport }>(`/api/v1/admin/season-reports/${id}/upload_pdf`, formData);
+    },
+    removeSeasonReportPdf: (id: number) =>
+      fetchApi<{ season_report: SeasonReport }>(`/api/v1/admin/season-reports/${id}/remove_pdf`, { method: 'DELETE' }, true),
+    saveSeasonReportSection: (reportId: number, data: SeasonReportSectionFormData, id?: number) =>
+      fetchApi<{ section: SeasonReportSection }>(`/api/v1/admin/season-reports/${reportId}/sections${id ? `/${id}` : ''}`, {
+        method: id ? 'PATCH' : 'POST',
+        body: JSON.stringify(data),
+      }, true),
+    saveSeasonReportItem: (reportId: number, data: SeasonReportItemFormData, id?: number) =>
+      fetchApi<{ item: SeasonReportItem }>(`/api/v1/admin/season-reports/${reportId}/items${id ? `/${id}` : ''}`, {
+        method: id ? 'PATCH' : 'POST',
+        body: JSON.stringify(data),
+      }, true),
+    deleteSeasonReportEntry: (reportId: number, type: 'sections' | 'items', id: number) =>
+      fetchApi<void>(`/api/v1/admin/season-reports/${reportId}/${type}/${id}`, { method: 'DELETE' }, true),
+    reorderSeasonReportEntries: (reportId: number, type: 'sections' | 'items', ids: number[]) =>
+      fetchApi<void>(`/api/v1/admin/season-reports/${reportId}/${type}/reorder`, {
+        method: 'POST',
+        body: JSON.stringify({ ids }),
       }, true),
 
     // Organization

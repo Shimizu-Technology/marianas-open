@@ -21,6 +21,7 @@ const staticRoutes = [
   { path: '/rules', changefreq: 'monthly', priority: '0.7' },
   { path: '/terms', changefreq: 'yearly', priority: '0.4' },
   { path: '/events/past', changefreq: 'weekly', priority: '0.7' },
+  { path: '/reports', changefreq: 'monthly', priority: '0.7' },
 ];
 
 function extractEventSlugs() {

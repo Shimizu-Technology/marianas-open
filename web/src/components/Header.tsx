@@ -7,6 +7,7 @@ import GlobalSearch from './GlobalSearch';
 import { useOrg } from '../contexts/OrganizationContext';
 import { useEvents } from '../hooks/useApi';
 import { useTranslatedField } from '../hooks/useTranslatedField';
+import { useSeasonReportStatus } from '../hooks/useSeasonReportStatus';
 import { api } from '../services/api';
 import { getCurrentMainEvent } from '../utils/events';
 import { resolveMediaUrl } from '../utils/images';
@@ -82,6 +83,8 @@ export default function Header() {
   const { events } = useEvents();
   const { tf } = useTranslatedField();
   const [impactVisible, setImpactVisible] = useState(false);
+  const seasonReport = useSeasonReportStatus();
+  const reportPath = seasonReport.latest ? `/reports/${seasonReport.latest.year}` : '/reports';
 
   useEffect(() => {
     api.getImpactStatus()
@@ -143,8 +146,10 @@ export default function Header() {
       ],
     },
     { to: '/impact', label: t('nav.impact'), hidden: !impactVisible },
+    { to: reportPath, label: t('nav.seasonReport'), hidden: !seasonReport.visible },
     { to: '/watch', label: t('nav.watch') },
   ];
+  const isCurrent = (to: string) => location.pathname === to || (to.startsWith('/reports') && location.pathname.startsWith('/reports'));
 
   const mobileGroups = [
     {
@@ -171,6 +176,7 @@ export default function Header() {
       links: [
         { to: '/rules', label: t('nav.rules') },
         ...(impactVisible ? [{ to: '/impact', label: t('nav.impact') }] : []),
+        ...(seasonReport.visible ? [{ to: reportPath, label: t('nav.seasonReport') }] : []),
         { to: '/watch', label: t('nav.watch') },
       ],
     },
@@ -204,7 +210,7 @@ export default function Header() {
                   aria-hidden={item.hidden || undefined}
                   tabIndex={item.hidden ? -1 : undefined}
                   className={`text-sm font-medium tracking-wide transition-colors duration-200 ${
-                    location.pathname === item.to
+                    isCurrent(item.to)
                       ? 'text-gold-500'
                       : 'text-text-secondary hover:text-text-primary'
                   }`}
@@ -274,7 +280,7 @@ export default function Header() {
                   to={link.to}
                   onClick={() => setMobileOpen(false)}
                   className={`block min-h-11 py-2.5 px-4 rounded-md text-sm font-medium transition-colors ${
-                    location.pathname === link.to
+                    isCurrent(link.to)
                       ? 'text-gold-500 bg-white/5'
                       : 'text-text-secondary hover:text-text-primary hover:bg-white/5'
                   }`}
