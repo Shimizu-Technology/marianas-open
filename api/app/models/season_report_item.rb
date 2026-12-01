@@ -7,6 +7,7 @@ class SeasonReportItem < ApplicationRecord
   belongs_to :event, optional: true
 
   validates :kind, inclusion: { in: KINDS }
+  validates :position, numericality: { only_integer: true }
   validates :name, presence: true, length: { maximum: 200 }
   validates :date_text, :location, length: { maximum: 200 }
   validates :local_attendance, :visitor_attendance, length: { maximum: 40 }

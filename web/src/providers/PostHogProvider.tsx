@@ -11,6 +11,20 @@ const PostHogContext = createContext<PostHog | undefined>(undefined);
 let clientPromise: Promise<PostHog> | undefined;
 export function usePostHog() { return useContext(PostHogContext); }
 
+// Staff screens hold drafts and private data, so session replay never records /admin.
+const isAdminPath = (pathname: string) => pathname === '/admin' || pathname.startsWith('/admin/');
+
+// Uses the config flag rather than sessionRecordingStarted(), which stays false while replay
+// waits for remote config and would let a pending recording start on an admin page.
+function syncReplayToRoute(client: PostHog, pathname: string) {
+  const disabled = Boolean(client.config.disable_session_recording);
+  if (isAdminPath(pathname)) {
+    if (!disabled) client.stopSessionRecording();
+  } else if (disabled) {
+    client.startSessionRecording();
+  }
+}
+
 function loadClient() {
   clientPromise ??= import('posthog-js').then(({ default: posthog }) => {
     posthog.init(POSTHOG_KEY, {
@@ -19,7 +33,7 @@ function loadClient() {
       capture_pageview: false,
       capture_pageleave: true,
       autocapture: false,
-      disable_session_recording: false,
+      disable_session_recording: isAdminPath(window.location.pathname),
       session_recording: {
         maskAllInputs: true,
       },
@@ -35,6 +49,7 @@ export function PostHogPageView() {
   const lastPath = useRef<string | null>(null);
   useEffect(() => {
     if (!client) return;
+    syncReplayToRoute(client, location.pathname);
     const path = `${location.pathname}${location.search}${location.hash}`;
     if (lastPath.current === path) return;
     client.capture('$pageview', {

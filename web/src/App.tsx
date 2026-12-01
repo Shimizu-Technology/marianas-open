@@ -138,7 +138,7 @@ export default function App() {
                 <ProtectedRoute requiredRole="viewer">
                   <OrganizationProvider>
                     <EventsProvider>
-                      <div className="min-h-svh bg-navy-900 text-text-primary">
+                      <div className="ph-no-capture min-h-svh bg-navy-900 text-text-primary">
                         <Header />
                         <main><SeasonReportPreview /></main>
                         <Footer />

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import {
   ArrowDown, ArrowLeft, ArrowUp, ExternalLink, Eye, FileText, Loader2, Pencil, Plus, Save, Trash2, Upload, X,
@@ -13,6 +13,8 @@ import type {
   SeasonReportItemKind, SeasonReportSection,
 } from '../../services/api'
 import { resolveMediaUrl } from '../../utils/images'
+import { downloadSeasonReportPdf } from '../../utils/seasonReportPdf'
+import { invalidateSeasonReportStatus } from '../../hooks/useSeasonReportStatus'
 
 const inputClass = 'w-full bg-white/[0.03] border border-white/10 px-3 py-2 text-sm text-text-primary placeholder:text-text-muted focus:border-gold/40 focus:outline-none disabled:opacity-60'
 const labelClass = 'block text-xs font-medium text-text-secondary uppercase tracking-wide mb-1.5'
@@ -26,6 +28,9 @@ const TEXT_HINT = 'Leave a blank line between paragraphs. Start a line with "- "
 function errorMessage(error: unknown, fallback: string) {
   return error instanceof Error ? error.message : fallback
 }
+
+const PUBLIC_EVENT_STATUSES = ['upcoming', 'live', 'completed', 'cancelled']
+const isPublicEvent = (event: Event) => PUBLIC_EVENT_STATUSES.includes(event.status)
 
 function StatusPill({ published }: { published: boolean }) {
   return published
@@ -214,7 +219,7 @@ function DetailsCard({ report, onSaved, onDirtyChange }: { report: SeasonReport;
 
   return (
     <Card title="Title, introduction and highlight numbers" description="What visitors see at the top of the report.">
-      <fieldset disabled={readOnly} className="space-y-5">
+      <fieldset disabled={readOnly || saving} className="space-y-5">
         <div className="grid gap-4 sm:grid-cols-[8rem_minmax(0,1fr)]">
           <div>
             <label htmlFor="report-year" className={labelClass}>Year</label>
@@ -294,6 +299,7 @@ function FilesCard({ report, onChange }: { report: SeasonReport; onChange: (repo
       <div className="grid gap-6 lg:grid-cols-2">
         <div className="space-y-3">
           <ImageUpload
+            key={report.cover_image_url ?? 'no-cover'}
             currentUrl={resolveMediaUrl(report.cover_image_url)}
             accept="image/jpeg,image/png,image/webp"
             label="Cover photo (JPEG, PNG or WebP, up to 10 MB)"
@@ -307,10 +313,11 @@ function FilesCard({ report, onChange }: { report: SeasonReport; onChange: (repo
         </div>
         <div className="space-y-3">
           <p className={labelClass}>Report PDF (up to 25 MB)</p>
-          {report.pdf_url ? (
+          {report.pdf_attached ? (
             <div className="flex flex-wrap items-center gap-3 border border-white/10 px-4 py-3 text-sm">
               <FileText className="h-4 w-4 text-gold" />
-              <a href={resolveMediaUrl(report.pdf_url) || undefined} target="_blank" rel="noopener noreferrer" className="min-w-0 break-all text-text-primary underline">{report.pdf_filename || 'Report PDF'}</a>
+              <button type="button" disabled={busy} onClick={() => downloadSeasonReportPdf(report.id).catch(err => setError(errorMessage(err, 'Could not download the PDF.')))}
+                className="min-w-0 break-all text-left text-text-primary underline">{report.pdf_filename || 'Report PDF'}</button>
               <AdminWriteButton type="button" disabled={busy} className={`${quietButton} ml-auto`} onClick={() => run(() => api.admin.removeSeasonReportPdf(report.id)).catch(() => {})}>
                 <Trash2 className="h-4 w-4" /> Remove
               </AdminWriteButton>
@@ -320,7 +327,7 @@ function FilesCard({ report, onChange }: { report: SeasonReport; onChange: (repo
           )}
           <label className={`${primaryButton} cursor-pointer ${readOnly || busy ? 'pointer-events-none opacity-50' : ''}`}>
             {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />}
-            {report.pdf_url ? 'Replace PDF' : 'Upload PDF'}
+            {report.pdf_attached ? 'Replace PDF' : 'Upload PDF'}
             <input type="file" accept="application/pdf" className="sr-only" disabled={readOnly || busy}
               onChange={e => {
                 const file = e.target.files?.[0]
@@ -328,14 +335,14 @@ function FilesCard({ report, onChange }: { report: SeasonReport; onChange: (repo
                 if (file) run(() => api.admin.uploadSeasonReportPdf(report.id, file)).catch(() => {})
               }} />
           </label>
-          <label className={`flex items-start gap-3 text-sm ${report.pdf_url ? 'text-text-secondary' : 'text-text-muted'}`}>
-            <input type="checkbox" className="mt-0.5 h-4 w-4 accent-[var(--color-gold)]" checked={pdfPublic ?? report.pdf_public} disabled={readOnly || busy || !report.pdf_url}
+          <label className={`flex items-start gap-3 text-sm ${report.pdf_attached ? 'text-text-secondary' : 'text-text-muted'}`}>
+            <input type="checkbox" className="mt-0.5 h-4 w-4 accent-[var(--color-gold)]" checked={pdfPublic ?? report.pdf_public} disabled={readOnly || busy || !report.pdf_attached}
               onChange={e => {
                 const checked = e.target.checked
                 setPdfPublic(checked)
                 run(() => api.admin.updateSeasonReport(report.id, { pdf_public: checked })).catch(() => {}).finally(() => setPdfPublic(null))
               }} />
-            <span>Show a “Download the full report” button on the public page{!report.pdf_url && ' (upload a PDF first)'}</span>
+            <span>Show a “Download the full report” button on the public page{!report.pdf_attached && ' (upload a PDF first)'}</span>
           </label>
         </div>
       </div>
@@ -397,7 +404,7 @@ function SectionsCard({ report, reload }: { report: SeasonReport; reload: () => 
 
   const formView = (
     <div className="space-y-4 border border-gold/20 bg-white/[0.02] p-4">
-      <fieldset disabled={readOnly} className="space-y-4">
+      <fieldset disabled={readOnly || saving} className="space-y-4">
       <div>
         <label htmlFor="section-heading" className={labelClass}>Heading</label>
         <input id="section-heading" value={form.heading} onChange={e => setForm(prev => ({ ...prev, heading: e.target.value }))} placeholder="For example: Objectives" className={inputClass} />
@@ -494,7 +501,8 @@ function ItemsCard({ report, reload }: { report: SeasonReport; reload: () => Pro
   }
   const chooseEvent = (value: string) => {
     const event = events.find(e => e.id === Number(value))
-    set({ event_id: event ? event.id : null, ...(event && !form.name.trim() ? { name: event.name } : {}) })
+    // A draft event's name is not public yet, so only public events fill in the name.
+    set({ event_id: event ? event.id : null, ...(event && isPublicEvent(event) && !form.name.trim() ? { name: event.name } : {}) })
   }
   const save = async () => {
     setSaving(true)
@@ -528,7 +536,7 @@ function ItemsCard({ report, reload }: { report: SeasonReport; reload: () => Pro
 
   const formView = (
     <div className="space-y-4 border border-gold/20 bg-white/[0.02] p-4">
-      <fieldset disabled={readOnly} className="space-y-4">
+      <fieldset disabled={readOnly || saving} className="space-y-4">
       <div className="grid gap-4 sm:grid-cols-2">
         <div>
           <label htmlFor="item-kind" className={labelClass}>Type</label>
@@ -543,7 +551,7 @@ function ItemsCard({ report, reload }: { report: SeasonReport; reload: () => Pro
               <option value="">Not linked</option>
               {events.map(event => <option key={event.id} value={event.id}>{event.name}{event.date ? ` (${event.date})` : ''}{event.status === 'draft' ? ' · draft' : ''}</option>)}
             </select>
-            <p id="item-event-hint" className="mt-1 text-xs text-text-muted">Linking adds the event page and its photos to the report. Draft events are not linked publicly.</p>
+            <p id="item-event-hint" className="mt-1 text-xs text-text-muted">Linking adds the event page and its photos to the report. Draft events are not linked publicly, and you type the name yourself.</p>
           </div>
         )}
       </div>
@@ -628,13 +636,17 @@ function ReportEditor({ id, onClose }: { id: number; onClose: () => void }) {
   const [detailsDirty, setDetailsDirty] = useState(false)
   const [publishing, setPublishing] = useState(false)
   const [confirm, setConfirm] = useState<'publish' | 'unpublish' | 'delete' | null>(null)
-  const [notice, setNotice] = useState<{ kind: 'ok' | 'error'; text: string } | null>(null)
+  const [notice, setNotice] = useState<{ kind: 'ok' | 'error'; text: string; retry?: boolean } | null>(null)
+  const loaded = useRef(false)
 
+  // A failed refresh after an edit keeps the editor (and any unsaved text) on screen.
   const reload = useCallback(async () => {
     try {
       setReport((await api.admin.getSeasonReport(id)).season_report)
+      loaded.current = true
     } catch (err) {
-      setLoadError(errorMessage(err, 'Failed to load the report'))
+      if (loaded.current) setNotice({ kind: 'error', text: errorMessage(err, 'Could not refresh the report.'), retry: true })
+      else setLoadError(errorMessage(err, 'Failed to load the report'))
     }
   }, [id])
 
@@ -649,6 +661,7 @@ function ReportEditor({ id, onClose }: { id: number; onClose: () => void }) {
     setNotice(null)
     try {
       setReport((await api.admin.setSeasonReportPublished(report.id, published)).season_report)
+      void invalidateSeasonReportStatus()
       setNotice({ kind: 'ok', text: published ? `Published. The report is live at /reports/${report.year}.` : 'Unpublished. The public page is hidden again.' })
     } catch (err) {
       setNotice({ kind: 'error', text: errorMessage(err, 'That did not work') })
@@ -660,6 +673,7 @@ function ReportEditor({ id, onClose }: { id: number; onClose: () => void }) {
     setConfirm(null)
     try {
       await api.admin.deleteSeasonReport(report.id)
+      void invalidateSeasonReportStatus()
       onClose()
     } catch (err) {
       setNotice({ kind: 'error', text: errorMessage(err, 'Delete failed') })
@@ -680,7 +694,8 @@ function ReportEditor({ id, onClose }: { id: number; onClose: () => void }) {
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <Link to={`/admin/reports/${report.id}/preview`} className={`${quietButton} border border-white/10`}><Eye className="h-4 w-4" /> Preview</Link>
+          {/* A new tab keeps the editor, and any unsaved changes, open. */}
+          <Link to={`/admin/reports/${report.id}/preview`} target="_blank" className={`${quietButton} border border-white/10`}><Eye className="h-4 w-4" /> Preview</Link>
           {report.published && <Link to={`/reports/${report.year}`} target="_blank" className={`${quietButton} border border-white/10`}><ExternalLink className="h-4 w-4" /> Live page</Link>}
           <AdminWriteButton onClick={() => setConfirm(report.published ? 'unpublish' : 'publish')} disabled={publishing || detailsDirty}
             title={detailsDirty ? 'Save your changes first' : undefined}
@@ -705,7 +720,7 @@ function ReportEditor({ id, onClose }: { id: number; onClose: () => void }) {
           <button type="button" onClick={() => setConfirm(null)} className={quietButton}>Cancel</button>
         </div>
       )}
-      {notice && <p role={notice.kind === 'error' ? 'alert' : 'status'} className={`border px-4 py-2 text-sm ${notice.kind === 'error' ? 'border-red-500/20 bg-red-500/10 text-red-400' : 'border-green-500/20 bg-green-500/10 text-green-400'}`}>{notice.text}</p>}
+      {notice && <p role={notice.kind === 'error' ? 'alert' : 'status'} className={`border px-4 py-2 text-sm ${notice.kind === 'error' ? 'border-red-500/20 bg-red-500/10 text-red-400' : 'border-green-500/20 bg-green-500/10 text-green-400'}`}>{notice.text}{notice.retry && <button type="button" onClick={() => { setNotice(null); reload() }} className="ml-2 underline">Try again</button>}</p>}
 
       <DetailsCard key={report.id} report={report} onSaved={setReport} onDirtyChange={setDetailsDirty} />
       <FilesCard report={report} onChange={setReport} />

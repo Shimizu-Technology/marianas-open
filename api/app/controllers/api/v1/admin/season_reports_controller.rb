@@ -2,6 +2,8 @@ module Api
   module V1
     module Admin
       class SeasonReportsController < BaseController
+        include ActiveStorage::SetCurrent
+
         before_action :set_report, except: [ :index, :create ]
 
         def index
@@ -51,6 +53,15 @@ module Api
           render_report
         end
 
+        # Admin requests carry a bearer token, so the browser cannot follow a redirect here.
+        # Hand back the same short-lived link the public route redirects to.
+        def pdf
+          return render json: { error: "No PDF uploaded" }, status: :not_found unless @report.pdf.attached?
+
+          response.headers["Cache-Control"] = "no-store"
+          render json: { url: @report.pdf_download_url, expires_in: SeasonReport::PDF_LINK_LIFETIME.to_i }
+        end
+
         def upload_cover
           attach(:cover_image, params[:image], "No image provided")
         end
@@ -85,14 +96,21 @@ module Api
         end
 
         # A persisted attach saves the record, so validation failures leave the previous file in place.
+        # The type comes from the file's bytes, never its name or the browser's declared type.
         def attach(name, upload, missing_message)
-          return render json: { error: missing_message }, status: :unprocessable_entity if upload.blank?
+          return render json: { error: missing_message }, status: :unprocessable_entity unless upload.is_a?(ActionDispatch::Http::UploadedFile)
 
-          if @report.public_send(name).attach(upload)
-            render_report
-          else
-            render_errors(@report)
-          end
+          rule = SeasonReport::UPLOAD_RULES.fetch(name)
+          return render_errors_list([ "#{rule[:label]} is empty" ]) if upload.size.zero?
+          return render_errors_list([ "#{rule[:label]} must be smaller than #{rule[:max_bytes] / 1.megabyte} MB" ]) if upload.size > rule[:max_bytes]
+
+          content_type = Marcel::MimeType.for(upload.tempfile.tap(&:rewind))
+          upload.tempfile.rewind
+          return render_errors_list([ "#{rule[:label]} must be #{rule[:description]}" ]) unless rule[:types].include?(content_type)
+
+          attached = @report.public_send(name).attach(io: upload.tempfile, filename: upload.original_filename.presence || "upload",
+            content_type: content_type, identify: false)
+          attached ? render_report : render_errors(@report)
         end
 
         def render_report
@@ -100,7 +118,11 @@ module Api
         end
 
         def render_errors(record)
-          render json: { errors: record.errors.full_messages }, status: :unprocessable_entity
+          render_errors_list(record.errors.full_messages)
+        end
+
+        def render_errors_list(messages)
+          render json: { errors: messages }, status: :unprocessable_entity
         end
       end
     end

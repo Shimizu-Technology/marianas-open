@@ -4,6 +4,7 @@ import { ArrowLeft, Eye, Loader2 } from 'lucide-react'
 import SEO from '../../components/SEO'
 import SeasonReportView from '../../components/reports/SeasonReportView'
 import { api, type SeasonReport } from '../../services/api'
+import { downloadSeasonReportPdf } from '../../utils/seasonReportPdf'
 
 // Staff and viewers see a draft exactly as the public page will render it.
 export default function SeasonReportPreview() {
@@ -40,7 +41,9 @@ export default function SeasonReportPreview() {
       ) : state.error ? (
         <p role="alert" className="mx-auto max-w-xl px-4 pt-32 text-center text-text-secondary">{state.error}</p>
       ) : state.report && (
-        <div className="pb-16"><SeasonReportView report={state.report} /></div>
+        <div className="pb-16">
+          <SeasonReportView report={state.report} onDownloadPdf={() => { downloadSeasonReportPdf(Number(id)).catch(() => {}) }} />
+        </div>
       )}
     </>
   )

@@ -50,7 +50,15 @@ module Translatable
     return unless service.configured?
 
     update_column(:translation_status, "pending")
-    TranslateRecordJob.perform_later(self.class.name, id, "changed_fields" => nil, "cascade" => true)
+    TranslateRecordJob.perform_later(self.class.name, id, "changed_fields" => nil, "cascade" => true,
+      "source_digest" => translation_source_digest(nil))
+  end
+
+  # Fingerprint of the English source for the given fields (all when nil). A job compares it
+  # before writing so text queued before a later edit never lands on the newer source.
+  def translation_source_digest(fields)
+    fields ||= self.class.translatable_field_names + self.class.translatable_json_field_names.map { |c| c[:field] }
+    Digest::SHA256.hexdigest(fields.sort.index_with { |field| canonical_translation_source(send(field)) }.to_json)
   end
 
   private
@@ -62,6 +70,26 @@ module Translatable
     end
     self.class.translatable_json_field_names.each do |c|
       @_translatable_changes << c[:field] if will_save_change_to_attribute?(c[:field])
+    end
+    drop_stale_translations(@_translatable_changes)
+  end
+
+  # Stored translations of a changed field describe the old text (and, for lists, the old
+  # order), so drop them in the same save; readers fall back to English until the job runs.
+  # Translations the caller assigned alongside the new source are kept as given.
+  def drop_stale_translations(fields)
+    return if fields.empty? || attribute_came_from_user?("translations")
+
+    current = translations || {}
+    stale = fields.select { |field| current.key?(field) }
+    self.translations = current.except(*stale) if stale.any?
+  end
+
+  def canonical_translation_source(value)
+    case value
+    when Hash then value.to_h.stringify_keys.sort.to_h.transform_values { |v| canonical_translation_source(v) }
+    when Array then value.map { |v| canonical_translation_source(v) }
+    else value
     end
   end
 
@@ -75,7 +103,8 @@ module Translatable
 
     changed = @_translatable_changes || []
     update_column(:translation_status, "pending")
-    TranslateRecordJob.perform_later(self.class.name, id, "changed_fields" => changed, "cascade" => false)
+    TranslateRecordJob.perform_later(self.class.name, id, "changed_fields" => changed, "cascade" => false,
+      "source_digest" => translation_source_digest(changed))
   ensure
     @_translatable_changes = nil
   end

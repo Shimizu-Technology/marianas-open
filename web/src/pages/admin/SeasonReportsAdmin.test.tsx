@@ -5,16 +5,16 @@ import SeasonReportsAdmin from './SeasonReportsAdmin'
 import { AdminAccessContext } from '../../contexts/AdminAccessContext'
 import { api, type SeasonReport } from '../../services/api'
 
-vi.mock('../../services/api', () => ({ api: { admin: {
+vi.mock('../../services/api', () => ({ api: { getSeasonReportStatus: vi.fn(async () => ({ visible: true, latest: null })), admin: {
   getSeasonReports: vi.fn(), getSeasonReport: vi.fn(), updateSeasonReport: vi.fn(), setSeasonReportPublished: vi.fn(),
   saveSeasonReportSection: vi.fn(), saveSeasonReportItem: vi.fn(), reorderSeasonReportEntries: vi.fn(), getEvents: vi.fn(),
-  createSeasonReport: vi.fn(),
+  createSeasonReport: vi.fn(), getSeasonReportPdfLink: vi.fn(),
 } } }))
 
 function draft(overrides: Partial<SeasonReport> = {}): SeasonReport {
   return {
     id: 7, year: 2031, title: 'Sample season', subtitle: null, summary: 'Sample intro.', cover_image_url: null, published_at: null,
-    published: false, pdf_public: false, pdf_url: null, pdf_filename: null, highlights: [{ value: '9+', label: 'sample countries' }],
+    published: false, pdf_public: false, pdf_available: false, pdf_attached: false, pdf_filename: null, highlights: [{ value: '9+', label: 'sample countries' }],
     sections: [{ id: 1, heading: 'Overview', body: 'Sample', position: 0 }, { id: 2, heading: 'Goals', body: null, position: 1 }],
     items: [], photos: [], ...overrides,
   }
@@ -30,7 +30,10 @@ function renderAdmin(readOnly: boolean, path = '/admin/reports?edit=7') {
 
 beforeEach(() => {
   vi.mocked(api.admin.getSeasonReport).mockResolvedValue({ season_report: draft() })
-  vi.mocked(api.admin.getEvents).mockResolvedValue({ events: [{ id: 5, name: 'Sample Pro Cup', date: '2031-03-08', status: 'completed' }] as never })
+  vi.mocked(api.admin.getEvents).mockResolvedValue({ events: [
+    { id: 5, name: 'Sample Pro Cup', date: '2031-03-08', status: 'completed' },
+    { id: 6, name: 'Unannounced Sample Cup', date: '2031-09-01', status: 'draft' },
+  ] as never })
 })
 afterEach(cleanup)
 
@@ -63,6 +66,7 @@ it('saves details, blocks publishing with unsaved changes, then publishes after 
   const dialog = screen.getByRole('alertdialog', { name: 'Publish report' })
   await act(async () => { fireEvent.click(within(dialog).getByRole('button', { name: 'Publish now' })) })
   expect(api.admin.setSeasonReportPublished).toHaveBeenCalledWith(7, true)
+  expect(api.getSeasonReportStatus).toHaveBeenCalled()
   expect(screen.getByText('Published')).toBeTruthy()
   expect(screen.getByRole('link', { name: 'Live page' }).getAttribute('href')).toBe('/reports/2031')
 })
@@ -93,4 +97,28 @@ it('creates a new draft from the list', async () => {
   await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Create draft' })) })
   expect(api.admin.createSeasonReport).toHaveBeenCalledWith({ year: 2031, title: '2031 season in review' })
   expect(screen.getByRole('heading', { name: '2031 season report' })).toBeTruthy()
+})
+
+it('never copies a draft event name into the report', async () => {
+  vi.mocked(api.admin.saveSeasonReportItem).mockResolvedValue({ item: {} as never })
+  await act(async () => { renderAdmin(false) })
+  fireEvent.click(screen.getByRole('button', { name: 'Add timeline item' }))
+  fireEvent.change(screen.getByLabelText('Event on this site'), { target: { value: '6' } })
+  expect((screen.getByLabelText('Name') as HTMLInputElement).value).toBe('')
+  expect((screen.getByRole('button', { name: 'Save timeline item' }) as HTMLButtonElement).disabled).toBe(true)
+  fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Sample autumn cup' } })
+  await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Save timeline item' })) })
+  expect(api.admin.saveSeasonReportItem).toHaveBeenCalledWith(7, expect.objectContaining({ event_id: 6, name: 'Sample autumn cup' }), undefined)
+})
+
+it('downloads the PDF through a short-lived admin link, never a stored URL', async () => {
+  vi.mocked(api.admin.getSeasonReport).mockResolvedValue({ season_report: draft({ pdf_attached: true, pdf_filename: 'sample.pdf' }) })
+  vi.mocked(api.admin.getSeasonReportPdfLink).mockResolvedValue({ url: 'https://files.example.test/signed?expires=300', expires_in: 300 })
+  const assign = vi.fn()
+  vi.stubGlobal('location', { ...window.location, assign })
+  await act(async () => { renderAdmin(true) })
+  await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'sample.pdf' })) })
+  expect(api.admin.getSeasonReportPdfLink).toHaveBeenCalledWith(7)
+  expect(assign).toHaveBeenCalledWith('https://files.example.test/signed?expires=300')
+  vi.unstubAllGlobals()
 })

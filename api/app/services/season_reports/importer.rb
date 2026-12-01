@@ -48,21 +48,28 @@ module SeasonReports
     end
 
     def call
-      year = Integer(@data["year"], exception: false)
-      raise Error, "year is required (for example 2026)" unless year
+      # Integer() would truncate 2031.5 to 2031 and overwrite that year's draft.
+      raw_year = @data["year"]
+      year = raw_year if raw_year.is_a?(Integer)
+      year = raw_year.strip.to_i if raw_year.is_a?(String) && raw_year.strip.match?(/\A\d+\z/)
+      raise Error, "year is required as a whole number (for example 2026)" unless year
 
-      report = SeasonReport.find_or_initialize_by(year: year)
-      created = report.new_record?
-      if report.published?
-        raise Error, "The #{year} report is published. Unpublish it in admin first, or rerun with UNPUBLISH=1 to take it offline and import." unless @unpublish
-
-        @warnings << "The #{year} report was published and is now unpublished. Publish it again after review."
-      end
-
+      created = false
+      report = nil
       SeasonReport.transaction do
+        # Lock the row so a publish that lands mid-import cannot be overwritten with draft content.
+        report = SeasonReport.lock.find_by(year: year)
+        created = report.nil?
+        report ||= SeasonReport.new(year: year)
+        if report.published?
+          raise Error, "The #{year} report is published. Unpublish it in admin first, or rerun with UNPUBLISH=1 to take it offline and import." unless @unpublish
+
+          @warnings << "The #{year} report was published and is now unpublished. Publish it again after review."
+        end
+
         # The file is the whole draft: omitted text clears. pdf_public stays an admin choice unless given.
         report.assign_attributes(REPORT_FIELDS.index_with { |field| @data[field] })
-        report.highlights = Array(@data["highlights"])
+        report.highlights = @data["highlights"] || []
         report.pdf_public = @data["pdf_public"] if @data.key?("pdf_public")
         report.published = false
         save!(report, "report")
@@ -92,13 +99,21 @@ module SeasonReports
       attrs["kind"] = attrs["kind"].presence || (row["event_slug"].present? ? "tournament" : "activity")
       attrs["event_id"] = nil
       slug = row["event_slug"].to_s.strip
+      label = "item #{index + 1}"
       if slug.present?
         event = Event.find_by(slug: slug)
         if event
           attrs["event_id"] = event.id
-          attrs["name"] = event.name if attrs["name"].blank?
+          if attrs["name"].blank?
+            # A draft event's name is not public yet, so it never becomes report text.
+            raise Error, "#{label}: event \"#{slug}\" is not public yet; add a \"name\" for this item" unless event.status.in?(Event::PUBLIC_STATUSES)
+
+            attrs["name"] = event.name
+          end
+        elsif attrs["name"].blank?
+          raise Error, "#{label}: no event has slug \"#{slug}\"; fix the slug or add a \"name\" for this item"
         else
-          @warnings << "item #{index + 1} (#{attrs['name'].presence || slug}): no event has slug \"#{slug}\"; saved without a link."
+          @warnings << "#{label} (#{attrs['name']}): no event has slug \"#{slug}\"; saved without a link."
         end
       end
       attrs

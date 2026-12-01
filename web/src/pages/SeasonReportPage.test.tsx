@@ -8,7 +8,7 @@ import { api, ApiError, type SeasonReport } from '../services/api'
 const language = { current: 'en' }
 vi.mock('../services/api', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../services/api')>()),
-  api: { getSeasonReport: vi.fn() },
+  api: { getSeasonReport: vi.fn(), seasonReportPdfUrl: (year: number) => `http://localhost:3000/api/v1/season-reports/${year}/pdf` },
 }))
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({
@@ -22,7 +22,7 @@ vi.mock('../components/ImageWithShimmer', () => ({ default: ({ src, alt, classNa
 function sampleReport(overrides: Partial<SeasonReport> = {}): SeasonReport {
   return {
     id: 1, year: 2031, title: 'Sample season in review', subtitle: 'A made-up season', summary: 'Opening paragraph.\n\nSecond paragraph.',
-    cover_image_url: null, published_at: '2031-12-01T00:00:00Z', published: true, pdf_public: false, pdf_url: null,
+    cover_image_url: null, published_at: '2031-12-01T00:00:00Z', published: true, pdf_public: false, pdf_available: false,
     translations: { title: { ja: 'サンプルシーズン' } },
     highlights: [{ value: '9+', label: 'sample countries' }, { value: '$1,000', label: 'sample prizes' }],
     sections: [{ id: 11, heading: 'Objectives', body: 'Why we ran it:\n- Grow the sport\n- Welcome visitors', position: 0 }],
@@ -73,12 +73,12 @@ it('renders the hero, highlights, sections, timeline and photo links', async () 
   expect(screen.queryByText('reports.downloadPdf')).toBeNull()
 })
 
-it('shows the PDF download only when the API provides a public link', async () => {
-  vi.mocked(api.getSeasonReport).mockResolvedValue({ season_report: sampleReport({ pdf_url: '/files/sample.pdf', pdf_public: true }) })
+it('shows the PDF download only when the API says it is available, through the checked route', async () => {
+  vi.mocked(api.getSeasonReport).mockResolvedValue({ season_report: sampleReport({ pdf_available: true, pdf_public: true }) })
   await act(async () => { renderPage() })
   const downloads = screen.getAllByRole('link', { name: 'reports.downloadPdf' })
   expect(downloads.length).toBeGreaterThan(0)
-  expect(downloads[0].getAttribute('href')).toBe('http://localhost:3000/files/sample.pdf')
+  expect(downloads[0].getAttribute('href')).toBe('http://localhost:3000/api/v1/season-reports/2031/pdf')
 })
 
 it('uses the visitor language and falls back to English for missing translations', async () => {

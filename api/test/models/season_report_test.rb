@@ -56,11 +56,14 @@ class SeasonReportTest < ActiveSupport::TestCase
     assert_equal "hidden-draft-cup", admin["items"][0].dig("event", "slug")
   end
 
-  test "pdf url is public only when the PDF is attached and marked public" do
-    @report.pdf.attach(io: StringIO.new("%PDF-1.4 sample"), filename: "sample.pdf", content_type: "application/pdf")
-    assert_nil @report.report_json["pdf_url"]
+  test "the PDF is available only when attached and marked public, and never carries a URL" do
+    assert_not @report.report_json["pdf_available"]
     @report.update!(pdf_public: true)
-    assert_match(/sample\.pdf/, @report.report_json["pdf_url"])
+    assert_not @report.report_json["pdf_available"]
+    @report.pdf.attach(io: StringIO.new("%PDF-1.4 sample"), filename: "sample.pdf", content_type: "application/pdf")
+    assert @report.report_json["pdf_available"]
+    assert_not @report.respond_to?(:pdf_url)
+    assert_not @report.report_json(admin: true).key?("pdf_url")
   end
 
   test "rejects non-PDF report files" do

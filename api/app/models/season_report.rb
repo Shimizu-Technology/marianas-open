@@ -6,6 +6,11 @@ class SeasonReport < ApplicationRecord
   MAX_COVER_BYTES = 10.megabytes
   COVER_CONTENT_TYPES = %w[image/jpeg image/png image/webp].freeze
   MAX_PDF_BYTES = 25.megabytes
+  PDF_LINK_LIFETIME = 5.minutes
+  UPLOAD_RULES = {
+    cover_image: { label: "Cover image", types: COVER_CONTENT_TYPES, max_bytes: MAX_COVER_BYTES, description: "a JPEG, PNG, or WebP image" },
+    pdf: { label: "Report PDF", types: %w[application/pdf], max_bytes: MAX_PDF_BYTES, description: "a PDF file" }
+  }.freeze
   PHOTOS_PER_EVENT = 3
   MAX_PHOTOS = 12
 
@@ -14,7 +19,9 @@ class SeasonReport < ApplicationRecord
   has_one_attached :cover_image
   has_one_attached :pdf
 
-  image_url_for :cover_image, :pdf
+  # The PDF has no stored URL: object URLs are unsigned and would outlive unpublishing.
+  # It is served only through pdf_download_url, which the controllers check on every request.
+  image_url_for :cover_image
 
   before_validation :normalize_highlights
 
@@ -41,8 +48,13 @@ class SeasonReport < ApplicationRecord
     update!(published: false)
   end
 
-  def public_pdf_url
-    pdf_url if pdf_public? && pdf.attached?
+  def pdf_available?
+    pdf_public? && pdf.attached?
+  end
+
+  # Short-lived signed link. Callers decide who may receive it.
+  def pdf_download_url
+    pdf.blob.url(expires_in: PDF_LINK_LIFETIME, disposition: :attachment, filename: pdf.blob.filename)
   end
 
   def summary_json
@@ -67,7 +79,7 @@ class SeasonReport < ApplicationRecord
 
     json = summary_json.merge(
       "highlights" => highlights,
-      "pdf_url" => admin ? pdf_url : public_pdf_url,
+      "pdf_available" => pdf_available?,
       "pdf_public" => pdf_public,
       "published" => published,
       "translations" => translations,
@@ -77,6 +89,7 @@ class SeasonReport < ApplicationRecord
     )
     if admin
       json.merge!(
+        "pdf_attached" => pdf.attached?,
         "pdf_filename" => pdf.attached? ? pdf.blob.filename.to_s : nil,
         "translation_status" => translation_status,
         "updated_at" => updated_at
@@ -100,17 +113,21 @@ class SeasonReport < ApplicationRecord
     photos.first(MAX_PHOTOS)
   end
 
+  # Anything other than a list of { value, label } objects is left as is for validation to reject.
   def normalize_highlights
-    self.highlights = Array(highlights).filter_map do |highlight|
-      next unless highlight.respond_to?(:to_h)
+    self.highlights = [] if highlights.nil?
+    return unless highlights.is_a?(Array) && highlights.all?(Hash)
 
-      value = highlight.to_h.with_indifferent_access
+    self.highlights = highlights.filter_map do |highlight|
+      value = highlight.with_indifferent_access
       entry = { "value" => value[:value].to_s.strip, "label" => value[:label].to_s.strip }
       entry unless entry.values.all?(&:blank?)
     end
   end
 
   def highlights_are_valid
+    return errors.add(:highlights, "must be a list of { value, label } entries") unless highlights.is_a?(Array) && highlights.all?(Hash)
+
     errors.add(:highlights, "can have at most #{MAX_HIGHLIGHTS} entries") if highlights.size > MAX_HIGHLIGHTS
     highlights.each_with_index do |highlight, index|
       if highlight["value"].blank? || highlight["label"].blank?
@@ -125,6 +142,7 @@ class SeasonReport < ApplicationRecord
     return unless cover_image.attached?
 
     blob = cover_image.blob
+    errors.add(:cover_image, "is empty") if blob.byte_size.zero?
     errors.add(:cover_image, "must be a JPEG, PNG, or WebP image") unless COVER_CONTENT_TYPES.include?(blob.content_type)
     errors.add(:cover_image, "must be smaller than 10 MB") if blob.byte_size > MAX_COVER_BYTES
   end
@@ -133,6 +151,7 @@ class SeasonReport < ApplicationRecord
     return unless pdf.attached?
 
     blob = pdf.blob
+    errors.add(:pdf, "is empty") if blob.byte_size.zero?
     errors.add(:pdf, "must be a PDF file") unless blob.content_type == "application/pdf"
     errors.add(:pdf, "must be smaller than 25 MB") if blob.byte_size > MAX_PDF_BYTES
   end

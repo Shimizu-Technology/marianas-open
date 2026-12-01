@@ -3,7 +3,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { MemoryRouter } from 'react-router-dom';
 import Header from './Header';
 import { api } from '../services/api';
-import { resetSeasonReportStatusForTests } from '../hooks/useSeasonReportStatus';
+import { invalidateSeasonReportStatus, resetSeasonReportStatusForTests } from '../hooks/useSeasonReportStatus';
 
 const events: never[] = [];
 vi.mock('../hooks/useApi', () => ({ useEvents: () => ({ events }) }));
@@ -36,9 +36,8 @@ it('closes mobile navigation before shortcut search and releases all scrolling l
 it('keeps the season report link hidden until a report is published', async () => {
   vi.mocked(api.getSeasonReportStatus).mockResolvedValue({ visible: false, latest: null });
   await act(async () => { render(<MemoryRouter><Header /></MemoryRouter>); });
-  const hidden = screen.getByText('nav.seasonReport', { selector: 'a' });
-  expect(hidden.getAttribute('aria-hidden')).toBe('true');
-  expect(hidden.getAttribute('tabindex')).toBe('-1');
+  expect(screen.queryByText('nav.seasonReport')).toBeNull();
+  expect(screen.queryByText('nav.impact')).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: 'nav.toggleMenu' }));
   expect(screen.getByRole('navigation', { name: 'nav.toggleMenu' }).textContent).not.toContain('nav.seasonReport');
 });
@@ -52,4 +51,13 @@ it('links the header to the latest published report on desktop and mobile', asyn
   expect(desktop.className).toContain('text-gold-500');
   fireEvent.click(screen.getByRole('button', { name: 'nav.toggleMenu' }));
   expect(screen.getAllByRole('link', { name: 'nav.seasonReport' })).toHaveLength(2);
+});
+
+it('shows the season report link as soon as staff publish, without a reload', async () => {
+  vi.mocked(api.getSeasonReportStatus).mockResolvedValueOnce({ visible: false, latest: null })
+    .mockResolvedValue({ visible: true, latest: { year: 2031, title: 'Sample season' } });
+  await act(async () => { render(<MemoryRouter><Header /></MemoryRouter>); });
+  expect(screen.queryByText('nav.seasonReport')).toBeNull();
+  await act(async () => { await invalidateSeasonReportStatus(); });
+  expect(screen.getByRole('link', { name: 'nav.seasonReport' }).getAttribute('href')).toBe('/reports/2031');
 });

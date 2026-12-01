@@ -963,12 +963,14 @@ export interface SeasonReportSummary {
 
 export interface SeasonReport extends SeasonReportSummary {
   highlights: SeasonReportHighlight[];
-  pdf_url: string | null;
+  /** True when the public download route will serve the PDF (attached and marked public). */
+  pdf_available: boolean;
   pdf_public: boolean;
   published: boolean;
   sections: SeasonReportSection[];
   items: SeasonReportItem[];
   photos: SeasonReportPhoto[];
+  pdf_attached?: boolean;
   pdf_filename?: string | null;
   translation_status?: TranslationStatus;
   updated_at?: string;
@@ -1196,6 +1198,8 @@ export const api = {
   getSeasonReportStatus: () => fetchApi<SeasonReportStatus>('/api/v1/season-reports/status'),
   getSeasonReport: (year: string | number) =>
     fetchApi<{ season_report: SeasonReport }>(`/api/v1/season-reports/${encodeURIComponent(String(year))}`),
+  /** Redirects to a short-lived link while the report is published and its PDF is public. */
+  seasonReportPdfUrl: (year: number) => `${API_URL}/api/v1/season-reports/${year}/pdf`,
 
   // Auth
   getCurrentUser: () => {
@@ -1653,6 +1657,8 @@ export const api = {
       formData.append('file', file);
       return fetchApiUpload<{ season_report: SeasonReport }>(`/api/v1/admin/season-reports/${id}/upload_pdf`, formData);
     },
+    getSeasonReportPdfLink: (id: number) =>
+      fetchApi<{ url: string; expires_in: number }>(`/api/v1/admin/season-reports/${id}/pdf`, {}, true),
     removeSeasonReportPdf: (id: number) =>
       fetchApi<{ season_report: SeasonReport }>(`/api/v1/admin/season-reports/${id}/remove_pdf`, { method: 'DELETE' }, true),
     saveSeasonReportSection: (reportId: number, data: SeasonReportSectionFormData, id?: number) =>

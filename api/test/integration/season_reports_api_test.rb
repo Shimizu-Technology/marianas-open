@@ -42,7 +42,8 @@ class SeasonReportsApiTest < ActionDispatch::IntegrationTest
     item = report["items"].sole
     assert_equal [ "100+", "300+" ], item.values_at("local_attendance", "visitor_attendance")
     assert_equal "sample-pro-cup-2032", item.dig("event", "slug")
-    assert_nil report["pdf_url"]
+    assert_equal false, report["pdf_available"]
+    assert_not report.key?("pdf_url")
     assert_not report.key?("translation_status")
 
     get "/api/v1/season-reports/status"
@@ -104,6 +105,10 @@ class SeasonReportsApiTest < ActionDispatch::IntegrationTest
     assert_equal "sample-pro-cup-2032", response.parsed_body.dig("item", "event", "slug")
     patch "/api/v1/admin/season-reports/#{id}/items/#{item}", headers: auth(@staff), as: :json, params: { kind: "bogus" }
     assert_response :unprocessable_entity
+    patch "/api/v1/admin/season-reports/#{id}/items/#{item}", headers: auth(@staff), as: :json, params: { position: "" }
+    assert_response :unprocessable_entity
+    patch "/api/v1/admin/season-reports/#{id}/sections/#{a}", headers: auth(@staff), as: :json, params: { position: "" }
+    assert_response :unprocessable_entity
 
     post "/api/v1/admin/season-reports/#{id}/publish", headers: auth(@staff)
     assert_response :success
@@ -126,25 +131,123 @@ class SeasonReportsApiTest < ActionDispatch::IntegrationTest
     assert_equal "Elsewhere", section.reload.heading
   end
 
-  test "pdf upload validates type and public flag controls the public link" do
-    pdf = Rack::Test::UploadedFile.new(StringIO.new("%PDF-1.4 sample"), "application/pdf", original_filename: "sample-report.pdf")
-    post "/api/v1/admin/season-reports/#{@report.id}/upload_pdf", headers: auth(@staff), params: { file: pdf }
+  def upload(body, type, name) = Rack::Test::UploadedFile.new(StringIO.new(body), type, original_filename: name)
+
+  PNG = "\x89PNG\r\n\x1A\n\x00\x00\x00\rIHDR\x00\x00\x00\x01\x00\x00\x00\x01\x08\x06\x00\x00\x00\x1F\x15\xC4\x89".b
+
+  def follow_pdf_redirect
+    assert_response :redirect
+    assert_equal "no-store", response.headers["Cache-Control"]
+    link = URI(response.location).request_uri
+    travel(SeasonReport::PDF_LINK_LIFETIME + 1.minute) do
+      get link
+      assert_response :not_found, "the signed link expires"
+    end
+    get link
     assert_response :success
-    assert_equal "sample-report.pdf", response.parsed_body.dig("season_report", "pdf_filename")
+    response.body
+  end
 
-    text = Rack::Test::UploadedFile.new(StringIO.new("plain"), "text/plain", original_filename: "notes.txt")
-    post "/api/v1/admin/season-reports/#{@report.id}/upload_pdf", headers: auth(@staff), params: { file: text }
-    assert_response :unprocessable_entity
-    assert_equal "sample-report.pdf", @report.reload.pdf.blob.filename.to_s
+  test "the PDF is served only while the report is published and the PDF is public" do
+    post "/api/v1/admin/season-reports/#{@report.id}/upload_pdf", headers: auth(@staff), params: { file: upload("%PDF-1.4 sample", "application/pdf", "sample-report.pdf") }
+    assert_response :success
+    assert_equal [ "sample-report.pdf", true, false ], response.parsed_body["season_report"].values_at("pdf_filename", "pdf_attached", "pdf_available")
 
+    get "/api/v1/season-reports/2032/pdf"
+    assert_response :not_found
     @report.publish!
-    get "/api/v1/season-reports/2032"
-    assert_nil response.parsed_body.dig("season_report", "pdf_url")
+    get "/api/v1/season-reports/2032/pdf"
+    assert_response :not_found, "hidden until pdf_public is on"
+
     patch "/api/v1/admin/season-reports/#{@report.id}", headers: auth(@staff), as: :json, params: { pdf_public: true }
     get "/api/v1/season-reports/2032"
-    assert_match(/sample-report\.pdf/, response.parsed_body.dig("season_report", "pdf_url"))
+    assert_equal true, response.parsed_body.dig("season_report", "pdf_available")
+    get "/api/v1/season-reports/2032/pdf"
+    assert_equal "%PDF-1.4 sample", follow_pdf_redirect
+
+    patch "/api/v1/admin/season-reports/#{@report.id}", headers: auth(@staff), as: :json, params: { pdf_public: false }
+    get "/api/v1/season-reports/2032/pdf"
+    assert_response :not_found
+    get "/api/v1/season-reports/2032"
+    assert_equal false, response.parsed_body.dig("season_report", "pdf_available")
+
+    @report.update!(pdf_public: true)
+    @report.unpublish!
+    get "/api/v1/season-reports/2032/pdf"
+    assert_response :not_found
 
     delete "/api/v1/admin/season-reports/#{@report.id}/remove_pdf", headers: auth(@staff)
     assert_not @report.reload.pdf_public
+  end
+
+  test "no stored file URL for the PDF appears in public or admin JSON" do
+    @report.pdf.attach(io: StringIO.new("%PDF-1.4 sample"), filename: "sample-report.pdf", content_type: "application/pdf")
+    @report.update!(pdf_public: true)
+    @report.publish!
+    key = @report.pdf.blob.key
+    signed_id = @report.pdf.blob.signed_id
+
+    [ [ "/api/v1/season-reports/2032", {} ], [ "/api/v1/admin/season-reports/#{@report.id}", auth(@viewer) ],
+      [ "/api/v1/admin/season-reports", auth(@viewer) ], [ "/api/v1/season-reports", {} ] ].each do |path, headers|
+      get path, headers: headers
+      assert_response :success
+      assert_no_match(/#{key}|#{Regexp.escape(signed_id)}|active_storage|sample-report\.pdf/, response.body.sub('"pdf_filename":"sample-report.pdf"', ""), path)
+    end
+  end
+
+  test "staff get a short-lived PDF link from the admin route, even for drafts" do
+    get "/api/v1/admin/season-reports/#{@report.id}/pdf", headers: auth(@viewer)
+    assert_response :not_found
+    @report.pdf.attach(io: StringIO.new("%PDF-1.4 draft"), filename: "draft.pdf", content_type: "application/pdf")
+
+    get "/api/v1/admin/season-reports/#{@report.id}/pdf"
+    assert_response :unauthorized
+    get "/api/v1/admin/season-reports/#{@report.id}/pdf", headers: auth(@viewer)
+    assert_response :success
+    assert_equal 300, response.parsed_body["expires_in"]
+    get URI(response.parsed_body["url"]).request_uri
+    assert_equal "%PDF-1.4 draft", response.body
+  end
+
+  test "uploads are checked by their bytes and size before attaching" do
+    post "/api/v1/admin/season-reports/#{@report.id}/upload_pdf", headers: auth(@staff), params: { file: upload("%PDF-1.4 sample", "application/pdf", "sample-report.pdf") }
+    assert_response :success
+
+    post "/api/v1/admin/season-reports/#{@report.id}/upload_pdf", headers: auth(@staff), params: { file: upload("plain text, not a pdf", "application/pdf", "fake.pdf") }
+    assert_response :unprocessable_entity
+    assert_equal [ "Report PDF must be a PDF file" ], response.parsed_body["errors"]
+    post "/api/v1/admin/season-reports/#{@report.id}/upload_pdf", headers: auth(@staff), params: { file: upload(PNG, "application/pdf", "image.pdf") }
+    assert_response :unprocessable_entity
+    post "/api/v1/admin/season-reports/#{@report.id}/upload_pdf", headers: auth(@staff), params: { file: "%PDF-1.4 not a file" }
+    assert_response :unprocessable_entity
+    post "/api/v1/admin/season-reports/#{@report.id}/upload_pdf", headers: auth(@staff), params: { file: upload("", "application/pdf", "empty.pdf") }
+    assert_equal [ "Report PDF is empty" ], response.parsed_body["errors"]
+    assert_equal "sample-report.pdf", @report.reload.pdf.blob.filename.to_s
+
+    post "/api/v1/admin/season-reports/#{@report.id}/upload_cover", headers: auth(@staff), params: { image: upload("plain text", "image/png", "cover.png") }
+    assert_response :unprocessable_entity
+    assert_equal [ "Cover image must be a JPEG, PNG, or WebP image" ], response.parsed_body["errors"]
+    post "/api/v1/admin/season-reports/#{@report.id}/upload_cover", headers: auth(@staff), params: { image: upload("%PDF-1.4 sample", "image/png", "cover.png") }
+    assert_response :unprocessable_entity
+    post "/api/v1/admin/season-reports/#{@report.id}/upload_cover", headers: auth(@staff), params: { image: upload(PNG, "text/plain", "cover.txt") }
+    assert_response :success
+    assert_equal "image/png", @report.reload.cover_image.blob.content_type
+    assert_match(/cover\.txt/, response.parsed_body.dig("season_report", "cover_image_url"))
+  end
+
+  test "oversized uploads are refused before attaching" do
+    big_pdf = upload("%PDF-1.4 ".b + ("x" * (SeasonReport::MAX_PDF_BYTES - 8)), "application/pdf", "big.pdf")
+    assert_no_difference "ActiveStorage::Blob.count" do
+      post "/api/v1/admin/season-reports/#{@report.id}/upload_pdf", headers: auth(@staff), params: { file: big_pdf }
+    end
+    assert_response :unprocessable_entity
+    assert_equal [ "Report PDF must be smaller than 25 MB" ], response.parsed_body["errors"]
+
+    big_png = upload(PNG + ("x" * SeasonReport::MAX_COVER_BYTES), "image/png", "big.png")
+    post "/api/v1/admin/season-reports/#{@report.id}/upload_cover", headers: auth(@staff), params: { image: big_png }
+    assert_response :unprocessable_entity
+    assert_equal [ "Cover image must be smaller than 10 MB" ], response.parsed_body["errors"]
+    assert_not @report.reload.pdf.attached?
+    assert_not @report.cover_image.attached?
   end
 end

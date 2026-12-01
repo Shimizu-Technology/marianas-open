@@ -4,6 +4,7 @@ class SeasonReportSection < ApplicationRecord
   belongs_to :season_report
 
   validates :heading, presence: true, length: { maximum: 200 }
+  validates :position, numericality: { only_integer: true }
   validates :body, length: { maximum: 20_000 }
 
   translatable_fields :heading, :body

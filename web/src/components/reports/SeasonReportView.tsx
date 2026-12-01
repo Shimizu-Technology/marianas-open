@@ -7,7 +7,7 @@ import RichText from './RichText';
 import { useTranslatedField } from '../../hooks/useTranslatedField';
 import { resolveMediaUrl } from '../../utils/images';
 import { getDateLocale, parseDateLocalSafe } from '../../utils/dateLocale';
-import type { SeasonReport, SeasonReportHighlight, SeasonReportItem, SeasonReportPhoto } from '../../services/api';
+import { api, type SeasonReport, type SeasonReportHighlight, type SeasonReportItem, type SeasonReportPhoto } from '../../services/api';
 
 const KIND_STYLES: Record<SeasonReportItem['kind'], string> = {
   tournament: 'border-gold-500/40 text-gold-400',
@@ -185,22 +185,21 @@ function Photos({ photos }: { photos: SeasonReportPhoto[] }) {
   );
 }
 
-function PdfButton({ url, className = '' }: { url: string; className?: string }) {
+// The public route re-checks access on every click; staff previews pass their own handler.
+function PdfButton({ year, onDownload, className = '' }: { year: number; onDownload?: () => void; className?: string }) {
   const { t } = useTranslation();
-  return (
-    <a
-      href={resolveMediaUrl(url) || url}
-      target="_blank"
-      rel="noopener noreferrer"
-      className={`inline-flex min-h-11 items-center justify-center gap-2 bg-gold-500 px-6 py-3 text-sm font-heading font-bold uppercase tracking-wider text-navy-900 transition-colors hover:bg-gold-400 ${className}`}
-    >
+  const classes = `inline-flex min-h-11 items-center justify-center gap-2 bg-gold-500 px-6 py-3 text-sm font-heading font-bold uppercase tracking-wider text-navy-900 transition-colors hover:bg-gold-400 ${className}`;
+  const content = (
+    <>
       <Download size={16} aria-hidden="true" />
       {t('reports.downloadPdf')}
-    </a>
+    </>
   );
+  if (onDownload) return <button type="button" onClick={onDownload} className={classes}>{content}</button>;
+  return <a href={api.seasonReportPdfUrl(year)} className={classes}>{content}</a>;
 }
 
-export default function SeasonReportView({ report }: { report: SeasonReport }) {
+export default function SeasonReportView({ report, onDownloadPdf }: { report: SeasonReport; onDownloadPdf?: () => void }) {
   const { t } = useTranslation();
   const { tf, tfa } = useTranslatedField();
   const cover = resolveMediaUrl(report.cover_image_url);
@@ -233,7 +232,7 @@ export default function SeasonReportView({ report }: { report: SeasonReport }) {
             </h1>
             {subtitle && <p className="mt-5 max-w-2xl text-base leading-relaxed text-text-secondary sm:text-xl">{subtitle}</p>}
             <div className="mt-8 flex flex-col gap-3 sm:flex-row">
-              {report.pdf_url && <PdfButton url={report.pdf_url} />}
+              {report.pdf_available && <PdfButton year={report.year} onDownload={onDownloadPdf} />}
               {report.items.length > 0 && (
                 <a href="#report-timeline" className="inline-flex min-h-11 items-center justify-center gap-2 border border-white/20 px-6 py-3 text-sm font-heading font-medium uppercase tracking-wider text-text-primary transition-colors hover:bg-white/5">
                   {t('reports.timelineTitle')}
@@ -312,7 +311,7 @@ export default function SeasonReportView({ report }: { report: SeasonReport }) {
             {t('reports.allReports')}
             <ArrowRight size={14} aria-hidden="true" />
           </Link>
-          {report.pdf_url && <PdfButton url={report.pdf_url} />}
+          {report.pdf_available && <PdfButton year={report.year} onDownload={onDownloadPdf} />}
         </div>
       </div>
     </article>

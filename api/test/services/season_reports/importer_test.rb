@@ -83,6 +83,54 @@ class SeasonReports::ImporterTest < ActiveSupport::TestCase
     assert_match(/now unpublished/, result.warnings.first)
   end
 
+  test "a publish that lands after the import starts is not overwritten" do
+    report = SeasonReports::Importer.call(@data).report
+    # Staff publish between the importer starting and opening its transaction.
+    SeasonReport.define_singleton_method(:transaction) do |*args, **options, &block|
+      SeasonReport.where(id: report.id).update_all(published: true, published_at: Time.current)
+      super(*args, **options, &block)
+    end
+
+    error = assert_raises(SeasonReports::Importer::Error) { SeasonReports::Importer.call(@data.merge("title" => "Draft rewrite")) }
+    assert_match(/is published/, error.message)
+    report.reload
+    assert report.published?
+    assert_equal "Sample season in review", report.title
+  ensure
+    SeasonReport.singleton_class.remove_method(:transaction) if SeasonReport.singleton_class.method_defined?(:transaction, false)
+  end
+
+  test "names come only from public events; a draft link needs its own name" do
+    draft = @org.events.create!(name: "Secret Draft Cup", slug: "secret-draft-cup", status: "draft")
+    @data["items"] = [ { "event_slug" => "secret-draft-cup" } ]
+    error = assert_raises(SeasonReports::Importer::Error) { SeasonReports::Importer.call(@data) }
+    assert_equal "item 1: event \"secret-draft-cup\" is not public yet; add a \"name\" for this item", error.message
+    assert_nil SeasonReport.find_by(year: 2031)
+
+    @data["items"] = [ { "event_slug" => "secret-draft-cup", "name" => "Sample spring cup" } ]
+    item = SeasonReports::Importer.call(@data).report.items.sole
+    assert_equal [ "Sample spring cup", draft.id ], [ item.name, item.event_id ]
+    assert_nil item.public_event
+  end
+
+  test "an unknown slug with no name names the row and slug" do
+    @data["items"] = [ { "kind" => "activity", "name" => "Fine" }, { "event_slug" => "missing-cup" } ]
+    error = assert_raises(SeasonReports::Importer::Error) { SeasonReports::Importer.call(@data) }
+    assert_equal "item 2: no event has slug \"missing-cup\"; fix the slug or add a \"name\" for this item", error.message
+  end
+
+  test "rejects fractional years and malformed highlights with a clear error" do
+    error = assert_raises(SeasonReports::Importer::Error) { SeasonReports::Importer.call(@data.merge("year" => 2031.5)) }
+    assert_match(/whole number/, error.message)
+    assert_nil SeasonReport.find_by(year: 2031)
+    assert SeasonReports::Importer.call(@data.merge("year" => "2031")).created
+
+    error = assert_raises(SeasonReports::Importer::Error) do
+      SeasonReports::Importer.call(@data.merge("highlights" => { "value" => "12+", "label" => "sample countries" }))
+    end
+    assert_match(/Highlights must be a list/, error.message)
+  end
+
   test "warns about unknown event slugs and keeps the item" do
     @data["items"] = [ { "event_slug" => "missing-cup", "name" => "Missing Cup" } ]
     result = SeasonReports::Importer.call(@data)

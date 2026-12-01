@@ -26,6 +26,7 @@ Rails.application.routes.draw do
       get 'season-reports', to: 'season_reports#index'
       get 'season-reports/status', to: 'season_reports#status'
       get 'season-reports/:year', to: 'season_reports#show'
+      get 'season-reports/:year/pdf', to: 'season_reports#pdf'
 
       # Auth
       get :me, to: "users#me"
@@ -157,6 +158,7 @@ Rails.application.routes.draw do
             post :unpublish
             post :upload_cover
             delete :remove_cover
+            get :pdf
             post :upload_pdf
             delete :remove_pdf
           end

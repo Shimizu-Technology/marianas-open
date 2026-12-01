@@ -199,16 +199,14 @@ export default function Header() {
 
           {/* Desktop Nav */}
           <nav className="hidden lg:flex items-center gap-6">
-            {navItems.map((item, i) =>
+            {/* Hidden items are left out rather than kept as invisible placeholders, which left uneven gaps. */}
+            {navItems.filter(item => isDropdown(item) || !item.hidden).map((item, i) =>
               isDropdown(item) ? (
                 <DesktopDropdown key={i} item={item} pathname={location.pathname} />
               ) : (
                 <Link
                   key={item.to}
                   to={item.to}
-                  style={item.hidden ? { visibility: 'hidden' } : undefined}
-                  aria-hidden={item.hidden || undefined}
-                  tabIndex={item.hidden ? -1 : undefined}
                   className={`text-sm font-medium tracking-wide transition-colors duration-200 ${
                     isCurrent(item.to)
                       ? 'text-gold-500'
