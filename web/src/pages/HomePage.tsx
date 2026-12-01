@@ -2,7 +2,7 @@ import { usePublicLinks } from '../hooks/usePublicLinks';
 import { usePublicCopy } from '../hooks/usePublicCopy';
 import { motion, useReducedMotion } from 'framer-motion';
 import { Link } from 'react-router-dom';
-import { ArrowRight, Star, Calendar, Trophy, Users, Globe, ExternalLink, Handshake } from 'lucide-react';
+import { ArrowRight, Star, Calendar, Trophy, Users, Globe, ExternalLink, Handshake, FileText } from 'lucide-react';
 import ScrollReveal from '../components/ScrollReveal';
 import ImageWithShimmer from '../components/ImageWithShimmer';
 import JourneySection from '../components/JourneySection';
@@ -16,6 +16,7 @@ import { useSponsorPlacements } from '../hooks/useSponsorPlacements';
 import { eventPhase, getCurrentMainEvent, getEventCycleYear, selectHomeState } from '../utils/events';
 import { useResultCounts } from '../hooks/useResultCounts';
 import { useTranslatedField } from '../hooks/useTranslatedField';
+import { useSeasonReportStatus } from '../hooks/useSeasonReportStatus';
 import { getRegistrationLinks } from '../utils/registrationLinks';
 import { getDateLocale, parseDateLocalSafe } from '../utils/dateLocale';
 import { getOrganizationSchema, getWebsiteSchema } from '../lib/seo';
@@ -414,6 +415,9 @@ function SeasonOverview({ events: publishedEvents, loading }: { events: import('
   const { events, loading: countsLoading } = useResultCounts(publishedEvents, !publishedEvents.some(event => ['upcoming', 'live'].includes(eventPhase(event))));
   const state = selectHomeState(events);
   const event = state.nextEvent;
+  const { latest: latestReport } = useSeasonReportStatus();
+  const reportHeading = latestReport ? t('reports.homeTitle', { year: latestReport.year }) : '';
+  const reportTitle = latestReport ? tf(latestReport, 'title') : '';
   const links = getRegistrationLinks(event);
   const registrations = links.hasDirect
     ? [{ href: links.gi, label: t('calendar.registerGi') }, { href: links.nogi, label: t('calendar.registerNogi') }]
@@ -448,6 +452,20 @@ function SeasonOverview({ events: publishedEvents, loading }: { events: import('
               {state.latestGallery && <Link to={`/events/${state.latestGallery.slug}/gallery`} className={buttonClass}>{t('season.latestGallery')}</Link>}
               <Link to="/events/past" className={buttonClass}>{t('nav.pastEvents')}<ArrowRight size={14} /></Link>
             </div>
+            {latestReport && (
+              <Link
+                to={`/reports/${latestReport.year}`}
+                className="group mt-10 flex max-w-2xl items-center gap-5 border border-gold-500/25 bg-gradient-to-r from-gold-500/10 to-transparent p-5 transition-colors hover:border-gold-500/50 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-gold-400 sm:p-6"
+              >
+                <FileText size={28} className="shrink-0 text-gold-500" aria-hidden="true" />
+                <span className="min-w-0 flex-1">
+                  <span className="block text-xs font-heading font-semibold uppercase tracking-[0.2em] text-gold-400">{t('reports.homeEyebrow')}</span>
+                  <span className="mt-1 block font-heading text-xl font-bold text-text-primary sm:text-2xl">{reportHeading}</span>
+                  {reportTitle.trim().toLowerCase() !== reportHeading.trim().toLowerCase() && <span className="mt-1 block text-sm text-text-secondary">{reportTitle}</span>}
+                </span>
+                <ArrowRight size={20} className="shrink-0 text-gold-400 transition-transform group-hover:translate-x-1 motion-reduce:transition-none" aria-hidden="true" />
+              </Link>
+            )}
           </ScrollReveal>
         )}
       </div>

@@ -23,6 +23,8 @@ const TermsPage = lazy(() => import('./pages/TermsPage'));
 const RulesPage = lazy(() => import('./pages/RulesPage'));
 const PastEventsPage = lazy(() => import('./pages/PastEventsPage'));
 const ImpactPage = lazy(() => import('./pages/ImpactPage'));
+const SeasonReportsPage = lazy(() => import('./pages/SeasonReportsPage'));
+const SeasonReportPage = lazy(() => import('./pages/SeasonReportPage'));
 const NotFoundPage = lazy(() => import('./pages/NotFoundPage'));
 
 const CompetitorProfilePage = lazy(() => import('./pages/CompetitorProfilePage'));
@@ -44,6 +46,8 @@ const CompetitorsAdmin = lazy(() => import('./pages/admin/CompetitorsAdmin'));
 const AcademiesAdmin = lazy(() => import('./pages/admin/AcademiesAdmin'));
 const AnnouncementsAdmin = lazy(() => import('./pages/admin/AnnouncementsAdmin'));
 const ImpactAdmin = lazy(() => import('./pages/admin/ImpactAdmin'));
+const SeasonReportsAdmin = lazy(() => import('./pages/admin/SeasonReportsAdmin'));
+const SeasonReportPreview = lazy(() => import('./pages/admin/SeasonReportPreview'));
 const EventResultsAdmin = lazy(() => import('./pages/admin/EventResultsAdmin'));
 const AsjjfSyncAdmin = lazy(() => import('./pages/admin/AsjjfSyncAdmin'));
 const PhotosAdmin = lazy(() => import('./pages/admin/PhotosAdmin'));
@@ -109,6 +113,8 @@ function PublicRoutes() {
         <Route path="/watch" element={<WatchPage />} />
         <Route path="/events/past" element={<PastEventsPage />} />
         <Route path="/impact" element={<ImpactPage />} />
+        <Route path="/reports" element={<SeasonReportsPage />} />
+        <Route path="/reports/:year" element={<SeasonReportPage />} />
         <Route path="/events/:slug/gallery" element={<EventGalleryPage />} />
         <Route path="/events/:slug" element={<EventDetailPage />} />
         <Route path="*" element={<NotFoundPage />} />
@@ -123,6 +129,28 @@ export default function App() {
       <PostHogPageView />
       <ScrollToTop />
       <Routes>
+        {/* Draft report preview — admin access, public chrome */}
+        <Route
+          path="/admin/reports/:id/preview"
+          element={
+            <Suspense fallback={<LoadingSpinner />}>
+              <AdminAuthBoundary>
+                <ProtectedRoute requiredRole="viewer">
+                  <OrganizationProvider>
+                    <EventsProvider>
+                      <div className="ph-no-capture min-h-svh bg-navy-900 text-text-primary">
+                        <Header />
+                        <main><SeasonReportPreview /></main>
+                        <Footer />
+                      </div>
+                    </EventsProvider>
+                  </OrganizationProvider>
+                </ProtectedRoute>
+              </AdminAuthBoundary>
+            </Suspense>
+          }
+        />
+
         {/* Admin routes — no Header/Footer */}
         <Route
           path="/admin/*"
@@ -158,6 +186,7 @@ export default function App() {
           />
           <Route path="announcements" element={<AnnouncementsAdmin />} />
           <Route path="impact" element={<ImpactAdmin />} />
+          <Route path="reports" element={<SeasonReportsAdmin />} />
           <Route path="content" element={<ContentAdmin />} />
           <Route
             path="settings"

@@ -14,7 +14,8 @@
     "teams": "Equipes",
     "impact": "Impacto",
     "admin": "Administração",
-    "language": "Idioma"
+    "language": "Idioma",
+    "seasonReport": "Relatório da temporada"
   },
   "pastEvents": {
     "badge": "Arquivo de eventos",
@@ -871,5 +872,40 @@
     "partnerTitle": "Seja nosso parceiro",
     "partnerDescription": "Tem interesse em patrocinar o Marianas Open? Junte-se a nós para desenvolver o esporte e gerar um impacto positivo em nossa comunidade.",
     "contact": "Entre em contato"
+  },
+  "reports": {
+    "badge": "Relatório da temporada",
+    "indexTitle": "Relatórios da temporada",
+    "indexDescription": "Os torneios, programas comunitários e o público de cada temporada, conforme relatado pela Marianas Sports Jiu-Jitsu Federation.",
+    "empty": "Nenhum relatório da temporada foi publicado ainda.",
+    "readReport": "Ler o relatório",
+    "downloadPdf": "Baixar o relatório completo (PDF)",
+    "highlights": "Destaques da temporada",
+    "contents": "Neste relatório",
+    "timelineTitle": "Linha do tempo da temporada",
+    "timelineIntro": "Torneios, atividades comunitárias e campanhas ao longo da temporada.",
+    "columns": {
+      "date": "Data",
+      "event": "Evento ou atividade",
+      "local": "Público local",
+      "visitors": "Visitantes e participantes"
+    },
+    "kinds": {
+      "tournament": "Torneio",
+      "activity": "Atividade",
+      "campaign": "Campanha"
+    },
+    "notReported": "Não informado",
+    "attendanceNote": "Números de público conforme relatados pela MSJJF.",
+    "attendanceAwayNote": "Nos torneios realizados fora de Guam, os números contam as pessoas presentes naquele evento, não visitantes em Guam.",
+    "eventPage": "Página do evento",
+    "photos": "Fotos",
+    "photosTitle": "Momentos da temporada",
+    "seeAllPhotos": "Ver todas as fotos de {{event}}",
+    "loadError": "Não foi possível carregar o relatório. Tente novamente.",
+    "retry": "Tentar novamente",
+    "allReports": "Todos os relatórios da temporada",
+    "homeEyebrow": "Retrospectiva da temporada",
+    "homeTitle": "Retrospectiva da temporada {{year}}"
   }
 }

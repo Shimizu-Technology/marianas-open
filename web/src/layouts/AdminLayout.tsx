@@ -4,6 +4,7 @@ import { Link, NavLink, Outlet } from 'react-router-dom'
 import {
   ArrowLeft,
   BarChart3,
+  BookOpen,
   Building2,
   CalendarDays,
   FileText,
@@ -72,6 +73,7 @@ const navSections: NavSection[] = [
       { to: '/admin/content', icon: FileText, label: 'Content' },
       { to: '/admin/announcements', icon: Megaphone, label: 'Announcements' },
       { to: '/admin/impact', icon: BarChart3, label: 'Impact' },
+      { to: '/admin/reports', icon: BookOpen, label: 'Season reports' },
     ],
   },
   {
@@ -422,7 +424,8 @@ export default function AdminLayout() {
   return (
     <AdminAccessContext.Provider value={{ readOnly }}>
     <GalleryUploadProvider>
-      <div className="min-h-screen bg-navy-900 text-text-primary">
+      {/* ph-no-capture: session replay blocks this subtree even if a recording is still running. */}
+      <div className="ph-no-capture min-h-screen bg-navy-900 text-text-primary">
         <header className="sticky top-0 z-40 flex items-center justify-between border-b border-white/10 bg-surface/95 px-4 py-3 backdrop-blur lg:hidden">
           <button
             ref={mobileMenuButtonRef}

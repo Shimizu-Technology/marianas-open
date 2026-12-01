@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_02_230000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_02_000000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -709,6 +709,59 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_02_230000) do
     t.index ["event_id"], name: "index_results_sync_runs_on_event_id"
   end
 
+  create_table "season_report_items", force: :cascade do |t|
+    t.bigint "season_report_id", null: false
+    t.bigint "event_id"
+    t.string "kind", default: "activity", null: false
+    t.string "name", null: false
+    t.string "date_text"
+    t.date "start_date"
+    t.date "end_date"
+    t.string "location"
+    t.string "local_attendance"
+    t.string "visitor_attendance"
+    t.text "notes"
+    t.integer "position", default: 0, null: false
+    t.jsonb "translations", default: {}, null: false
+    t.string "translation_status", default: "untranslated", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["event_id"], name: "index_season_report_items_on_event_id"
+    t.index ["season_report_id", "position"], name: "index_season_report_items_on_season_report_id_and_position"
+    t.index ["season_report_id"], name: "index_season_report_items_on_season_report_id"
+  end
+
+  create_table "season_report_sections", force: :cascade do |t|
+    t.bigint "season_report_id", null: false
+    t.string "heading", null: false
+    t.text "body"
+    t.integer "position", default: 0, null: false
+    t.jsonb "translations", default: {}, null: false
+    t.string "translation_status", default: "untranslated", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["season_report_id", "position"], name: "index_season_report_sections_on_season_report_id_and_position"
+    t.index ["season_report_id"], name: "index_season_report_sections_on_season_report_id"
+  end
+
+  create_table "season_reports", force: :cascade do |t|
+    t.integer "year", null: false
+    t.string "title", null: false
+    t.string "subtitle"
+    t.text "summary"
+    t.jsonb "highlights", default: [], null: false
+    t.boolean "pdf_public", default: false, null: false
+    t.boolean "published", default: false, null: false
+    t.datetime "published_at"
+    t.jsonb "translations", default: {}, null: false
+    t.string "translation_status", default: "untranslated", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.integer "content_revision", default: 0, null: false
+    t.index ["published", "year"], name: "index_season_reports_on_published_and_year"
+    t.index ["year"], name: "index_season_reports_on_year", unique: true
+  end
+
   create_table "site_contents", force: :cascade do |t|
     t.string "content_type", default: "text"
     t.datetime "created_at", null: false
@@ -998,6 +1051,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_02_230000) do
   add_foreign_key "prize_categories", "events"
   add_foreign_key "results_sync_runs", "events"
   add_foreign_key "results_sync_runs", "users", column: "approved_by_id", on_delete: :nullify
+  add_foreign_key "season_report_items", "events", on_delete: :nullify
+  add_foreign_key "season_report_items", "season_reports", on_delete: :cascade
+  add_foreign_key "season_report_sections", "season_reports", on_delete: :cascade
   add_foreign_key "solid_queue_blocked_executions", "solid_queue_jobs", column: "job_id", on_delete: :cascade
   add_foreign_key "solid_queue_claimed_executions", "solid_queue_jobs", column: "job_id", on_delete: :cascade
   add_foreign_key "solid_queue_failed_executions", "solid_queue_jobs", column: "job_id", on_delete: :cascade

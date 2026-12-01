@@ -14,7 +14,8 @@
     "teams": "팀",
     "impact": "사회 공헌",
     "admin": "관리",
-    "language": "언어"
+    "language": "언어",
+    "seasonReport": "시즌 보고서"
   },
   "pastEvents": {
     "badge": "이벤트 아카이브",
@@ -870,5 +871,40 @@
     "partnerTitle": "파트너로 함께하세요",
     "partnerDescription": "Marianas Open 후원에 관심이 있으신가요? 스포츠의 성장과 지역사회에 긍정적인 영향을 만드는 데 함께해 주세요.",
     "contact": "문의하기"
+  },
+  "reports": {
+    "badge": "시즌 보고서",
+    "indexTitle": "시즌 보고서 목록",
+    "indexDescription": "마리아나 스포츠 주짓수 연맹이 보고한 시즌별 대회, 지역 프로그램, 참석 인원입니다.",
+    "empty": "아직 공개된 시즌 보고서가 없습니다.",
+    "readReport": "보고서 읽기",
+    "downloadPdf": "전체 보고서 다운로드 (PDF)",
+    "highlights": "시즌 하이라이트",
+    "contents": "이 보고서의 내용",
+    "timelineTitle": "시즌 일정",
+    "timelineIntro": "시즌 동안 열린 대회, 지역 활동, 캠페인입니다.",
+    "columns": {
+      "date": "날짜",
+      "event": "대회 또는 활동",
+      "local": "현지 참석 인원",
+      "visitors": "방문객 및 참가자"
+    },
+    "kinds": {
+      "tournament": "대회",
+      "activity": "활동",
+      "campaign": "캠페인"
+    },
+    "notReported": "보고되지 않음",
+    "attendanceNote": "참석 인원은 MSJJF가 보고한 수치입니다.",
+    "attendanceAwayNote": "괌 이외 지역에서 열린 대회의 수치는 해당 대회의 참석 인원이며, 괌 방문객 수가 아닙니다.",
+    "eventPage": "대회 페이지",
+    "photos": "사진",
+    "photosTitle": "이번 시즌의 순간들",
+    "seeAllPhotos": "{{event}} 사진 모두 보기",
+    "loadError": "보고서를 불러오지 못했습니다. 다시 시도해 주세요.",
+    "retry": "다시 시도",
+    "allReports": "모든 시즌 보고서",
+    "homeEyebrow": "시즌 돌아보기",
+    "homeTitle": "{{year}} 시즌 돌아보기"
   }
 }

@@ -14,7 +14,8 @@
     "teams": "Mga Koponan",
     "impact": "Ambag",
     "admin": "Pamamahala",
-    "language": "Wika"
+    "language": "Wika",
+    "seasonReport": "Ulat ng Season"
   },
   "pastEvents": {
     "badge": "Arkibo ng mga Kaganapan",
@@ -870,5 +871,40 @@
     "partnerTitle": "Maging partner namin",
     "partnerDescription": "Interesado ka bang maging sponsor ng Marianas Open? Samahan kami sa pagpapalago ng isport at paglikha ng positibong epekto sa aming komunidad.",
     "contact": "Makipag-ugnayan"
+  },
+  "reports": {
+    "badge": "Ulat ng season",
+    "indexTitle": "Mga ulat ng season",
+    "indexDescription": "Ang mga torneo, programang pangkomunidad at bilang ng dumalo sa bawat season, ayon sa ulat ng Marianas Sports Jiu-Jitsu Federation.",
+    "empty": "Wala pang nailalathalang ulat ng season.",
+    "readReport": "Basahin ang ulat",
+    "downloadPdf": "I-download ang buong ulat (PDF)",
+    "highlights": "Mga tampok ng season",
+    "contents": "Nilalaman ng ulat na ito",
+    "timelineTitle": "Takbo ng season",
+    "timelineIntro": "Mga torneo, gawaing pangkomunidad at kampanya sa buong season.",
+    "columns": {
+      "date": "Petsa",
+      "event": "Event o gawain",
+      "local": "Lokal na dumalo",
+      "visitors": "Mga bisita at kalahok"
+    },
+    "kinds": {
+      "tournament": "Torneo",
+      "activity": "Gawain",
+      "campaign": "Kampanya"
+    },
+    "notReported": "Hindi naiulat",
+    "attendanceNote": "Ang bilang ng dumalo ay ayon sa ulat ng MSJJF.",
+    "attendanceAwayNote": "Para sa mga torneong ginanap sa labas ng Guam, ang bilang ay para sa mga taong nasa event na iyon, hindi mga bisita sa Guam.",
+    "eventPage": "Pahina ng event",
+    "photos": "Mga larawan",
+    "photosTitle": "Mula sa season",
+    "seeAllPhotos": "Tingnan ang lahat ng larawan ng {{event}}",
+    "loadError": "Hindi ma-load ang ulat. Pakisubukang muli.",
+    "retry": "Subukang muli",
+    "allReports": "Lahat ng ulat ng season",
+    "homeEyebrow": "Pagbabalik-tanaw sa season",
+    "homeTitle": "Pagbabalik-tanaw sa season {{year}}"
   }
 }
