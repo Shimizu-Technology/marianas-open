@@ -423,6 +423,20 @@ function SeasonOverview({ events: publishedEvents, loading }: { events: import('
     ? [{ href: links.gi, label: t('calendar.registerGi') }, { href: links.nogi, label: t('calendar.registerNogi') }]
     : [{ href: links.legacy, label: t('calendar.register') }];
   const buttonClass = 'inline-flex min-h-11 items-center justify-center gap-2 px-5 py-3 text-sm font-heading font-semibold text-gold-300 border border-gold-500/30 hover:bg-gold-500/10 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-gold-400';
+  const reportCard = latestReport && (
+    <Link
+      to={`/reports/${latestReport.year}`}
+      className="group mt-10 flex max-w-2xl items-center gap-5 border border-gold-500/25 bg-gradient-to-r from-gold-500/10 to-transparent p-5 transition-colors hover:border-gold-500/50 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-gold-400 sm:p-6"
+    >
+      <FileText size={28} className="shrink-0 text-gold-500" aria-hidden="true" />
+      <span className="min-w-0 flex-1">
+        <span className="block text-xs font-heading font-semibold uppercase tracking-[0.2em] text-gold-400">{t('reports.homeEyebrow')}</span>
+        <span className="mt-1 block font-heading text-xl font-bold text-text-primary sm:text-2xl">{reportHeading}</span>
+        {reportTitle.trim().toLowerCase() !== reportHeading.trim().toLowerCase() && <span className="mt-1 block text-sm text-text-secondary">{reportTitle}</span>}
+      </span>
+      <ArrowRight size={20} className="shrink-0 text-gold-400 transition-transform group-hover:translate-x-1 motion-reduce:transition-none" aria-hidden="true" />
+    </Link>
+  );
   return (
     <section className="min-h-[32rem] sm:min-h-96 border-y border-gold-500/15 bg-surface/50 py-12 sm:py-16" aria-busy={loading || countsLoading}>
       <div className="mx-auto max-w-7xl px-4 sm:px-6">
@@ -442,6 +456,7 @@ function SeasonOverview({ events: publishedEvents, loading }: { events: import('
                 <Link to={`/events/${event.slug}`} className={buttonClass}>{t('calendar.details')}<ArrowRight size={14} /></Link>
               </div>
             </div>
+            {reportCard}
           </ScrollReveal>
         ) : (
           <ScrollReveal>
@@ -452,20 +467,7 @@ function SeasonOverview({ events: publishedEvents, loading }: { events: import('
               {state.latestGallery && <Link to={`/events/${state.latestGallery.slug}/gallery`} className={buttonClass}>{t('season.latestGallery')}</Link>}
               <Link to="/events/past" className={buttonClass}>{t('nav.pastEvents')}<ArrowRight size={14} /></Link>
             </div>
-            {latestReport && (
-              <Link
-                to={`/reports/${latestReport.year}`}
-                className="group mt-10 flex max-w-2xl items-center gap-5 border border-gold-500/25 bg-gradient-to-r from-gold-500/10 to-transparent p-5 transition-colors hover:border-gold-500/50 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-gold-400 sm:p-6"
-              >
-                <FileText size={28} className="shrink-0 text-gold-500" aria-hidden="true" />
-                <span className="min-w-0 flex-1">
-                  <span className="block text-xs font-heading font-semibold uppercase tracking-[0.2em] text-gold-400">{t('reports.homeEyebrow')}</span>
-                  <span className="mt-1 block font-heading text-xl font-bold text-text-primary sm:text-2xl">{reportHeading}</span>
-                  {reportTitle.trim().toLowerCase() !== reportHeading.trim().toLowerCase() && <span className="mt-1 block text-sm text-text-secondary">{reportTitle}</span>}
-                </span>
-                <ArrowRight size={20} className="shrink-0 text-gold-400 transition-transform group-hover:translate-x-1 motion-reduce:transition-none" aria-hidden="true" />
-              </Link>
-            )}
+            {reportCard}
           </ScrollReveal>
         )}
       </div>
