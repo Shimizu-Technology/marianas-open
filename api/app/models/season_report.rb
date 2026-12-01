@@ -1,0 +1,139 @@
+class SeasonReport < ApplicationRecord
+  include HasImageUrl
+  include Translatable
+
+  MAX_HIGHLIGHTS = 8
+  MAX_COVER_BYTES = 10.megabytes
+  COVER_CONTENT_TYPES = %w[image/jpeg image/png image/webp].freeze
+  MAX_PDF_BYTES = 25.megabytes
+  PHOTOS_PER_EVENT = 3
+  MAX_PHOTOS = 12
+
+  has_many :sections, -> { order(:position, :id) }, class_name: "SeasonReportSection", dependent: :delete_all, inverse_of: :season_report
+  has_many :items, -> { order(:position, :id) }, class_name: "SeasonReportItem", dependent: :delete_all, inverse_of: :season_report
+  has_one_attached :cover_image
+  has_one_attached :pdf
+
+  image_url_for :cover_image, :pdf
+
+  before_validation :normalize_highlights
+
+  validates :year, presence: true, uniqueness: true, numericality: { only_integer: true, in: 2000..2100 }
+  validates :title, presence: true, length: { maximum: 200 }
+  validates :subtitle, length: { maximum: 300 }
+  validates :summary, length: { maximum: 20_000 }
+  validate :highlights_are_valid
+  validate :cover_image_is_safe
+  validate :pdf_is_safe
+
+  scope :published, -> { where(published: true) }
+  scope :newest_first, -> { order(year: :desc) }
+
+  translatable_fields :title, :subtitle, :summary
+  translatable_json_fields({ field: :highlights, sub_fields: [ :label ] })
+  translation_context "Annual season report for the Marianas Sports Jiu-Jitsu Federation and the Marianas Open in Guam."
+
+  def publish!
+    update!(published: true, published_at: published_at || Time.current)
+  end
+
+  def unpublish!
+    update!(published: false)
+  end
+
+  def public_pdf_url
+    pdf_url if pdf_public? && pdf.attached?
+  end
+
+  def summary_json
+    {
+      "id" => id,
+      "year" => year,
+      "title" => title,
+      "subtitle" => subtitle,
+      "summary" => summary,
+      "cover_image_url" => cover_image_url,
+      "published_at" => published_at,
+      "translations" => translations.slice("title", "subtitle", "summary")
+    }
+  end
+
+  # Public and preview pages share this payload so a preview matches what goes live.
+  def report_json(admin: false)
+    loaded_items = items.includes(:event).to_a
+    events = loaded_items.filter_map { |item| admin ? item.event : item.public_event }.uniq
+    public_events = events.select { |event| event.status.in?(Event::PUBLIC_STATUSES) }
+    gallery_counts = EventGalleryImage.active.ready.where(event_id: events.map(&:id)).group(:event_id).count
+
+    json = summary_json.merge(
+      "highlights" => highlights,
+      "pdf_url" => admin ? pdf_url : public_pdf_url,
+      "pdf_public" => pdf_public,
+      "published" => published,
+      "translations" => translations,
+      "sections" => sections.map(&:as_json),
+      "items" => loaded_items.map { |item| item.as_json(admin: admin, gallery_counts: gallery_counts) },
+      "photos" => gallery_photos(public_events, gallery_counts)
+    )
+    if admin
+      json.merge!(
+        "pdf_filename" => pdf.attached? ? pdf.blob.filename.to_s : nil,
+        "translation_status" => translation_status,
+        "updated_at" => updated_at
+      )
+    end
+    json
+  end
+
+  private
+
+  def gallery_photos(events, gallery_counts)
+    photos = []
+    events.select { |event| gallery_counts[event.id].to_i.positive? }.each do |event|
+      break if photos.size >= MAX_PHOTOS
+
+      event.event_gallery_images.active.ready.sorted.with_image_variant_records.limit(PHOTOS_PER_EVENT).each do |image|
+        photos << image.as_json(only: [ :id, :alt_text, :caption, :width, :height ])
+          .merge("event_slug" => event.slug, "event_name" => event.name, "event_translations" => event.translations.slice("name"))
+      end
+    end
+    photos.first(MAX_PHOTOS)
+  end
+
+  def normalize_highlights
+    self.highlights = Array(highlights).filter_map do |highlight|
+      next unless highlight.respond_to?(:to_h)
+
+      value = highlight.to_h.with_indifferent_access
+      entry = { "value" => value[:value].to_s.strip, "label" => value[:label].to_s.strip }
+      entry unless entry.values.all?(&:blank?)
+    end
+  end
+
+  def highlights_are_valid
+    errors.add(:highlights, "can have at most #{MAX_HIGHLIGHTS} entries") if highlights.size > MAX_HIGHLIGHTS
+    highlights.each_with_index do |highlight, index|
+      if highlight["value"].blank? || highlight["label"].blank?
+        errors.add(:highlights, "#{index + 1} needs both a number and a label")
+      elsif highlight["value"].length > 40 || highlight["label"].length > 120
+        errors.add(:highlights, "#{index + 1} is too long")
+      end
+    end
+  end
+
+  def cover_image_is_safe
+    return unless cover_image.attached?
+
+    blob = cover_image.blob
+    errors.add(:cover_image, "must be a JPEG, PNG, or WebP image") unless COVER_CONTENT_TYPES.include?(blob.content_type)
+    errors.add(:cover_image, "must be smaller than 10 MB") if blob.byte_size > MAX_COVER_BYTES
+  end
+
+  def pdf_is_safe
+    return unless pdf.attached?
+
+    blob = pdf.blob
+    errors.add(:pdf, "must be a PDF file") unless blob.content_type == "application/pdf"
+    errors.add(:pdf, "must be smaller than 25 MB") if blob.byte_size > MAX_PDF_BYTES
+  end
+end

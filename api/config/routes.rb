@@ -23,6 +23,9 @@ Rails.application.routes.draw do
       get 'rankings/standings', to: 'official_rankings#standings'
       get 'impact', to: 'impact#index'
       get 'impact/status', to: 'impact#status'
+      get 'season-reports', to: 'season_reports#index'
+      get 'season-reports/status', to: 'season_reports#status'
+      get 'season-reports/:year', to: 'season_reports#show'
 
       # Auth
       get :me, to: "users#me"
@@ -148,6 +151,21 @@ Rails.application.routes.draw do
           end
         end
         resource :impact_configuration, path: 'impact-configuration', only: [:show, :update]
+        resources :season_reports, path: 'season-reports' do
+          member do
+            post :publish
+            post :unpublish
+            post :upload_cover
+            delete :remove_cover
+            post :upload_pdf
+            delete :remove_pdf
+          end
+          %w[sections items].each do |entry_type|
+            resources entry_type.to_sym, controller: 'season_report_entries', only: [:create, :update, :destroy], defaults: { entry_type: entry_type } do
+              post :reorder, on: :collection
+            end
+          end
+        end
         resources :site_contents, path: 'site-contents' do
           member do
             post :retranslate
