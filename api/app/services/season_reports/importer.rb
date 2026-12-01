@@ -76,7 +76,10 @@ module SeasonReports
         report.assign_attributes(REPORT_FIELDS.index_with { |field| @data[field] })
         # Only a missing or null list clears; false or any other non-list fails validation.
         report.highlights = @data["highlights"].nil? ? [] : @data["highlights"]
-        report.pdf_public = @data["pdf_public"] if @data.key?("pdf_public")
+        if @data.key?("pdf_public")
+          report.pdf_public = @data["pdf_public"]
+          raise Error, "pdf_public must be true or false" if report.pdf_public.nil?
+        end
         report.published = false
         save!(report, "report")
         sync(report.sections, Array(@data["sections"]), "section") { |attrs| SECTION_FIELDS.index_with { |field| attrs[field] } }
@@ -84,6 +87,11 @@ module SeasonReports
       end
 
       Result.new(report: report.reload, created: created, warnings: @warnings)
+    rescue ActiveRecord::RecordNotUnique
+      # The row lock can't hold a row that doesn't exist yet, so two first imports can race.
+      raise unless created
+
+      raise Error, "Another import created the #{year} report at the same time; run the import again."
     end
 
     private

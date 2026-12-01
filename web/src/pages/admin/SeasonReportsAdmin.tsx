@@ -170,7 +170,9 @@ function NewReportForm({ onCreated, onCancel }: { onCreated: (id: number) => voi
   )
 }
 
-function DetailsCard({ report, onSaved, onDirtyChange }: { report: SeasonReport; onSaved: (report: SeasonReport) => void; onDirtyChange: (dirty: boolean) => void }) {
+function DetailsCard({ report, locked, onSaved, onDirtyChange }: {
+  report: SeasonReport; locked: boolean; onSaved: (report: SeasonReport) => void; onDirtyChange: (dirty: boolean) => void
+}) {
   const { readOnly } = useAdminAccess()
   const initial = {
     year: String(report.year),
@@ -184,6 +186,13 @@ function DetailsCard({ report, onSaved, onDirtyChange }: { report: SeasonReport;
   const [saving, setSaving] = useState(false)
   const [message, setMessage] = useState<{ kind: 'ok' | 'error'; text: string } | null>(null)
   const dirty = JSON.stringify(form) !== JSON.stringify(saved)
+  // A newer snapshot (another admin, an import, a 409 reload) refills a clean form; a dirty one keeps the typed text.
+  const [seededRevision, setSeededRevision] = useState(report.content_revision)
+  if (!dirty && report.content_revision !== seededRevision) {
+    setSeededRevision(report.content_revision)
+    setForm(initial)
+    setSaved(initial)
+  }
 
   useEffect(() => { onDirtyChange(dirty) }, [dirty, onDirtyChange])
 
@@ -219,7 +228,7 @@ function DetailsCard({ report, onSaved, onDirtyChange }: { report: SeasonReport;
 
   return (
     <Card title="Title, introduction and highlight numbers" description="What visitors see at the top of the report.">
-      <fieldset disabled={readOnly || saving} className="space-y-5">
+      <fieldset disabled={readOnly || saving || locked} className="space-y-5">
         <div className="grid gap-4 sm:grid-cols-[8rem_minmax(0,1fr)]">
           <div>
             <label htmlFor="report-year" className={labelClass}>Year</label>
@@ -265,7 +274,7 @@ function DetailsCard({ report, onSaved, onDirtyChange }: { report: SeasonReport;
         </div>
       </fieldset>
       <div className="mt-6 flex flex-wrap items-center gap-4">
-        <AdminWriteButton onClick={save} disabled={saving || !dirty} className={primaryButton}>
+        <AdminWriteButton onClick={save} disabled={saving || locked || !dirty} className={primaryButton}>
           {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />} {saving ? 'Saving…' : 'Save'}
         </AdminWriteButton>
         {dirty && !saving && <span className="text-sm text-amber-300">Unsaved changes</span>}
@@ -365,10 +374,36 @@ function useReorder(reportId: number, type: 'sections' | 'items', onDone: () => 
   }, [reportId, type, onDone, onError])
 }
 
-function SectionsCard({ report, reload }: { report: SeasonReport; reload: () => Promise<void> }) {
+// An open section or timeline form. It reports unsaved changes, and while nothing has been
+// typed it refills from a newer snapshot of the same entry.
+function useEntryForm<T>(empty: T, snapshot: T | undefined, onDirtyChange: (dirty: boolean) => void) {
+  const [form, setForm] = useState<T>(empty)
+  const [baseline, setBaseline] = useState<T>(empty)
+  const dirty = JSON.stringify(form) !== JSON.stringify(baseline)
+  if (snapshot && !dirty && JSON.stringify(snapshot) !== JSON.stringify(baseline)) {
+    setForm(snapshot)
+    setBaseline(snapshot)
+  }
+
+  useEffect(() => { onDirtyChange(dirty) }, [dirty, onDirtyChange])
+
+  const seed = (value: T) => {
+    setForm(value)
+    setBaseline(value)
+  }
+  return { form, setForm, seed }
+}
+
+const emptySection = { heading: '', body: '' }
+const sectionForm = (section: SeasonReportSection) => ({ heading: section.heading || '', body: section.body || '' })
+
+function SectionsCard({ report, locked, reload, onDirtyChange }: {
+  report: SeasonReport; locked: boolean; reload: () => Promise<void>; onDirtyChange: (dirty: boolean) => void
+}) {
   const { readOnly } = useAdminAccess()
   const [editing, setEditing] = useState<number | 'new' | null>(null)
-  const [form, setForm] = useState({ heading: '', body: '' })
+  const current = report.sections.find(section => section.id === editing)
+  const { form, setForm, seed } = useEntryForm(emptySection, current && sectionForm(current), onDirtyChange)
   const [confirming, setConfirming] = useState<number | null>(null)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
@@ -377,14 +412,18 @@ function SectionsCard({ report, reload }: { report: SeasonReport; reload: () => 
   const open = (section?: SeasonReportSection) => {
     setError('')
     setEditing(section ? section.id : 'new')
-    setForm({ heading: section?.heading || '', body: section?.body || '' })
+    seed(section ? sectionForm(section) : emptySection)
+  }
+  const close = () => {
+    setEditing(null)
+    seed(emptySection)
   }
   const save = async () => {
     setSaving(true)
     setError('')
     try {
       await api.admin.saveSeasonReportSection(report.id, form, editing === 'new' ? undefined : editing ?? undefined)
-      setEditing(null)
+      close()
       await reload()
     } catch (err) {
       setError(errorMessage(err, 'Save failed'))
@@ -404,7 +443,7 @@ function SectionsCard({ report, reload }: { report: SeasonReport; reload: () => 
 
   const formView = (
     <div className="space-y-4 border border-gold/20 bg-white/[0.02] p-4">
-      <fieldset disabled={readOnly || saving} className="space-y-4">
+      <fieldset disabled={readOnly || saving || locked} className="space-y-4">
       <div>
         <label htmlFor="section-heading" className={labelClass}>Heading</label>
         <input id="section-heading" value={form.heading} onChange={e => setForm(prev => ({ ...prev, heading: e.target.value }))} placeholder="For example: Objectives" className={inputClass} />
@@ -416,10 +455,10 @@ function SectionsCard({ report, reload }: { report: SeasonReport; reload: () => 
       </div>
       </fieldset>
       <div className="flex gap-3">
-        <AdminWriteButton type="button" onClick={save} disabled={saving || !form.heading.trim()} className={primaryButton}>
+        <AdminWriteButton type="button" onClick={save} disabled={saving || locked || !form.heading.trim()} className={primaryButton}>
           {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />} Save section
         </AdminWriteButton>
-        <button type="button" onClick={() => setEditing(null)} className={quietButton}>{readOnly ? 'Close' : 'Cancel'}</button>
+        <button type="button" onClick={close} className={quietButton}>{readOnly ? 'Close' : 'Cancel'}</button>
       </div>
     </div>
   )
@@ -477,11 +516,14 @@ function itemForm(item: SeasonReportItem): SeasonReportItemFormData {
   }
 }
 
-function ItemsCard({ report, reload }: { report: SeasonReport; reload: () => Promise<void> }) {
+function ItemsCard({ report, locked, reload, onDirtyChange }: {
+  report: SeasonReport; locked: boolean; reload: () => Promise<void>; onDirtyChange: (dirty: boolean) => void
+}) {
   const { readOnly } = useAdminAccess()
   const [events, setEvents] = useState<Event[]>([])
   const [editing, setEditing] = useState<number | 'new' | null>(null)
-  const [form, setForm] = useState<SeasonReportItemFormData>(emptyItem)
+  const current = report.items.find(item => item.id === editing)
+  const { form, setForm, seed } = useEntryForm(emptyItem, current && itemForm(current), onDirtyChange)
   const [confirming, setConfirming] = useState<number | null>(null)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
@@ -497,7 +539,11 @@ function ItemsCard({ report, reload }: { report: SeasonReport; reload: () => Pro
   const open = (item?: SeasonReportItem) => {
     setError('')
     setEditing(item ? item.id : 'new')
-    setForm(item ? itemForm(item) : emptyItem)
+    seed(item ? itemForm(item) : emptyItem)
+  }
+  const close = () => {
+    setEditing(null)
+    seed(emptyItem)
   }
   const chooseEvent = (value: string) => {
     const event = events.find(e => e.id === Number(value))
@@ -509,7 +555,7 @@ function ItemsCard({ report, reload }: { report: SeasonReport; reload: () => Pro
     setError('')
     try {
       await api.admin.saveSeasonReportItem(report.id, { ...form, event_id: form.kind === 'tournament' ? form.event_id : null }, editing === 'new' ? undefined : editing ?? undefined)
-      setEditing(null)
+      close()
       await reload()
     } catch (err) {
       setError(errorMessage(err, 'Save failed'))
@@ -536,7 +582,7 @@ function ItemsCard({ report, reload }: { report: SeasonReport; reload: () => Pro
 
   const formView = (
     <div className="space-y-4 border border-gold/20 bg-white/[0.02] p-4">
-      <fieldset disabled={readOnly || saving} className="space-y-4">
+      <fieldset disabled={readOnly || saving || locked} className="space-y-4">
       <div className="grid gap-4 sm:grid-cols-2">
         <div>
           <label htmlFor="item-kind" className={labelClass}>Type</label>
@@ -575,10 +621,10 @@ function ItemsCard({ report, reload }: { report: SeasonReport; reload: () => Pro
       </div>
       </fieldset>
       <div className="flex gap-3">
-        <AdminWriteButton type="button" onClick={save} disabled={saving || !form.name.trim()} className={primaryButton}>
+        <AdminWriteButton type="button" onClick={save} disabled={saving || locked || !form.name.trim()} className={primaryButton}>
           {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />} Save timeline item
         </AdminWriteButton>
-        <button type="button" onClick={() => setEditing(null)} className={quietButton}>{readOnly ? 'Close' : 'Cancel'}</button>
+        <button type="button" onClick={close} className={quietButton}>{readOnly ? 'Close' : 'Cancel'}</button>
       </div>
     </div>
   )
@@ -634,12 +680,13 @@ function ReportEditor({ id, onClose }: { id: number; onClose: () => void }) {
   const [report, setReport] = useState<SeasonReport | null>(null)
   const [loadError, setLoadError] = useState('')
   const [detailsDirty, setDetailsDirty] = useState(false)
+  const [sectionDirty, setSectionDirty] = useState(false)
+  const [itemDirty, setItemDirty] = useState(false)
   const [publishing, setPublishing] = useState(false)
   const [confirm, setConfirm] = useState<'publish' | 'unpublish' | 'delete' | null>(null)
   const [notice, setNotice] = useState<{ kind: 'ok' | 'error'; text: string; retry?: boolean } | null>(null)
-  // Bumped to refill the details form from a fresh load; it only seeds its state on mount.
-  const [detailsVersion, setDetailsVersion] = useState(0)
   const loaded = useRef(false)
+  const dirty = detailsDirty || sectionDirty || itemDirty
 
   // A failed refresh after an edit keeps the editor (and any unsaved text) on screen.
   const reload = useCallback(async () => {
@@ -654,10 +701,26 @@ function ReportEditor({ id, onClose }: { id: number; onClose: () => void }) {
 
   useEffect(() => { reload() }, [reload])
 
+  useEffect(() => {
+    if (!dirty) return
+    const unload = (event: BeforeUnloadEvent) => {
+      event.preventDefault()
+      event.returnValue = ''
+    }
+    window.addEventListener('beforeunload', unload)
+    return () => window.removeEventListener('beforeunload', unload)
+  }, [dirty])
+
   if (loadError) return <p role="alert" className="border border-red-500/20 bg-red-500/10 px-4 py-3 text-sm text-red-400">{loadError} <button type="button" onClick={onClose} className="ml-2 underline">Back to reports</button></p>
   if (!report) return <div className="flex h-64 items-center justify-center"><Loader2 className="h-6 w-6 animate-spin text-gold" aria-label="Loading" /></div>
 
+  const leave = () => {
+    if (dirty && !window.confirm('Leave without saving your changes?')) return
+    onClose()
+  }
   const setPublished = async (published: boolean) => {
+    // Publishing sends the saved revision, so typed changes would not go live.
+    if (published && dirty) return
     setConfirm(null)
     setPublishing(true)
     setNotice(null)
@@ -671,12 +734,9 @@ function ReportEditor({ id, onClose }: { id: number; onClose: () => void }) {
     } catch (err) {
       setNotice({ kind: 'error', text: errorMessage(err, 'That did not work') })
       // 409: the content changed (an import, another admin) since this page loaded it. Show the
-      // latest version so the admin reviews what would actually go live. Publishing is blocked
-      // while the details form has unsaved changes, so refilling it loses nothing.
-      if ((err as { status?: number }).status === 409) {
-        await reload()
-        setDetailsVersion(version => version + 1)
-      }
+      // latest version so the admin reviews what would actually go live. The forms are clean and
+      // locked while publishing, so they refill from it without losing typed text.
+      if ((err as { status?: number }).status === 409) await reload()
     } finally {
       setPublishing(false)
     }
@@ -694,7 +754,7 @@ function ReportEditor({ id, onClose }: { id: number; onClose: () => void }) {
 
   return (
     <div className="space-y-5">
-      <button type="button" onClick={onClose} className={`${quietButton} px-0`}><ArrowLeft className="h-4 w-4" /> All season reports</button>
+      <button type="button" onClick={leave} className={`${quietButton} px-0`}><ArrowLeft className="h-4 w-4" /> All season reports</button>
       <div className="flex flex-col gap-4 border border-white/5 bg-surface px-5 py-4 lg:flex-row lg:items-center lg:justify-between">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-3">
@@ -709,19 +769,20 @@ function ReportEditor({ id, onClose }: { id: number; onClose: () => void }) {
           {/* A new tab keeps the editor, and any unsaved changes, open. */}
           <Link to={`/admin/reports/${report.id}/preview`} target="_blank" className={`${quietButton} border border-white/10`}><Eye className="h-4 w-4" /> Preview</Link>
           {report.published && <Link to={`/reports/${report.year}`} target="_blank" className={`${quietButton} border border-white/10`}><ExternalLink className="h-4 w-4" /> Live page</Link>}
-          <AdminWriteButton onClick={() => setConfirm(report.published ? 'unpublish' : 'publish')} disabled={publishing || detailsDirty}
-            title={detailsDirty ? 'Save your changes first' : undefined}
+          <AdminWriteButton onClick={() => setConfirm(report.published ? 'unpublish' : 'publish')} disabled={publishing || dirty}
+            title={dirty ? 'Save your changes first' : undefined}
             className={report.published ? `${quietButton} border border-white/10` : 'inline-flex min-h-10 items-center gap-2 bg-gold px-4 py-2 text-sm font-semibold text-navy-900 hover:bg-gold/90 disabled:opacity-50'}>
             {publishing && <Loader2 className="h-4 w-4 animate-spin" />}
             {report.published ? 'Unpublish' : 'Publish'}
           </AdminWriteButton>
         </div>
       </div>
-      {detailsDirty && <p className="text-sm text-amber-300">Save your changes before publishing.</p>}
+      {dirty && <p className="text-sm text-amber-300">Save your changes before publishing.</p>}
       {confirm === 'publish' && (
         <div role="alertdialog" aria-label="Publish report" className="flex flex-wrap items-center gap-3 border border-gold/30 bg-gold/5 px-4 py-3 text-sm">
           <span className="text-text-secondary">Publish the {report.year} report? It will appear on the website and in the menu.</span>
-          <AdminWriteButton onClick={() => setPublished(true)} className="bg-gold px-3 py-1.5 font-semibold text-navy-900">Publish now</AdminWriteButton>
+          <AdminWriteButton onClick={() => setPublished(true)} disabled={dirty} title={dirty ? 'Save your changes first' : undefined}
+            className="bg-gold px-3 py-1.5 font-semibold text-navy-900 disabled:opacity-50">Publish now</AdminWriteButton>
           <button type="button" onClick={() => setConfirm(null)} className={quietButton}>Cancel</button>
         </div>
       )}
@@ -734,10 +795,10 @@ function ReportEditor({ id, onClose }: { id: number; onClose: () => void }) {
       )}
       {notice && <p role={notice.kind === 'error' ? 'alert' : 'status'} className={`border px-4 py-2 text-sm ${notice.kind === 'error' ? 'border-red-500/20 bg-red-500/10 text-red-400' : 'border-green-500/20 bg-green-500/10 text-green-400'}`}>{notice.text}{notice.retry && <button type="button" onClick={() => { setNotice(null); reload() }} className="ml-2 underline">Try again</button>}</p>}
 
-      <DetailsCard key={`${report.id}-${detailsVersion}`} report={report} onSaved={setReport} onDirtyChange={setDetailsDirty} />
+      <DetailsCard report={report} locked={publishing} onSaved={setReport} onDirtyChange={setDetailsDirty} />
       <FilesCard report={report} onChange={setReport} />
-      <SectionsCard report={report} reload={reload} />
-      <ItemsCard report={report} reload={reload} />
+      <SectionsCard report={report} locked={publishing} reload={reload} onDirtyChange={setSectionDirty} />
+      <ItemsCard report={report} locked={publishing} reload={reload} onDirtyChange={setItemDirty} />
 
       <section className="border border-red-500/10 px-5 py-4" aria-label="Delete report">
         {confirm === 'delete' ? (

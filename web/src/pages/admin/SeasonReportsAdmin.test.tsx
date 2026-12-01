@@ -147,3 +147,100 @@ it('downloads the PDF through a short-lived admin link, never a stored URL', asy
   expect(assign).toHaveBeenCalledWith('https://files.example.test/signed?expires=300')
   vi.unstubAllGlobals()
 })
+
+it('asks before leaving with unsaved changes in any form', async () => {
+  vi.mocked(api.admin.getSeasonReports).mockResolvedValue({ season_reports: [] })
+  const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
+  await act(async () => { renderAdmin(false) })
+  const unload = () => {
+    const event = new Event('beforeunload', { cancelable: true })
+    window.dispatchEvent(event)
+    return event.defaultPrevented
+  }
+  expect(unload()).toBe(false)
+
+  fireEvent.click(screen.getByRole('button', { name: 'Add section' }))
+  fireEvent.change(screen.getByLabelText('Heading'), { target: { value: 'Sample impact' } })
+  expect(unload()).toBe(true)
+  fireEvent.click(screen.getByRole('button', { name: 'All season reports' }))
+  expect(confirm).toHaveBeenCalledTimes(1)
+  expect(screen.getByRole('heading', { name: '2031 season report' })).toBeTruthy()
+
+  fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+  fireEvent.change(screen.getByLabelText('Introduction'), { target: { value: 'Typed but not saved.' } })
+  confirm.mockReturnValue(true)
+  await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'All season reports' })) })
+  expect(confirm).toHaveBeenCalledTimes(2)
+  expect(screen.getByRole('heading', { name: 'Season reports' })).toBeTruthy()
+  expect(unload()).toBe(false)
+  confirm.mockRestore()
+})
+
+it('leaves a clean editor without asking', async () => {
+  vi.mocked(api.admin.getSeasonReports).mockResolvedValue({ season_reports: [] })
+  const confirm = vi.spyOn(window, 'confirm')
+  await act(async () => { renderAdmin(false) })
+  await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'All season reports' })) })
+  expect(confirm).not.toHaveBeenCalled()
+  expect(screen.getByRole('heading', { name: 'Season reports' })).toBeTruthy()
+  confirm.mockRestore()
+})
+
+it('keeps "Publish now" off while any form has unsaved changes', async () => {
+  vi.mocked(api.admin.publishSeasonReport).mockClear()
+  await act(async () => { renderAdmin(false) })
+  fireEvent.click(screen.getByRole('button', { name: 'Publish' }))
+  const publishNow = within(screen.getByRole('alertdialog', { name: 'Publish report' })).getByRole('button', { name: 'Publish now' }) as HTMLButtonElement
+  expect(publishNow.disabled).toBe(false)
+
+  fireEvent.change(screen.getByLabelText('Title'), { target: { value: 'Typed after opening' } })
+  expect(publishNow.disabled).toBe(true)
+  fireEvent.click(publishNow)
+  fireEvent.change(screen.getByLabelText('Title'), { target: { value: 'Sample season' } })
+  expect(publishNow.disabled).toBe(false)
+
+  fireEvent.click(screen.getByRole('button', { name: 'Edit Overview' }))
+  fireEvent.change(screen.getByLabelText('Text'), { target: { value: 'Sample, edited' } })
+  expect(publishNow.disabled).toBe(true)
+  expect(api.admin.publishSeasonReport).not.toHaveBeenCalled()
+})
+
+it('locks the forms while a publish is pending', async () => {
+  let finish!: (value: { season_report: SeasonReport }) => void
+  vi.mocked(api.admin.publishSeasonReport).mockReturnValue(new Promise(resolve => { finish = resolve }))
+  await act(async () => { renderAdmin(false) })
+  fireEvent.click(screen.getByRole('button', { name: 'Edit Overview' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Publish' }))
+  await act(async () => { fireEvent.click(within(screen.getByRole('alertdialog', { name: 'Publish report' })).getByRole('button', { name: 'Publish now' })) })
+  expect(screen.getByLabelText('Introduction').matches(':disabled')).toBe(true)
+  expect(screen.getByLabelText('Heading').matches(':disabled')).toBe(true)
+  await act(async () => { finish({ season_report: draft({ published: true }) }) })
+  expect(screen.getByLabelText('Introduction').matches(':disabled')).toBe(false)
+})
+
+it('refills clean forms from a newer report and keeps typed text in dirty ones', async () => {
+  vi.mocked(api.admin.saveSeasonReportItem).mockResolvedValue({ item: {} as never })
+  await act(async () => { renderAdmin(false) })
+  fireEvent.click(screen.getByRole('button', { name: 'Edit Overview' }))
+
+  // Another admin retitled the report and edited the open section; this editor saves a timeline item.
+  vi.mocked(api.admin.getSeasonReport).mockResolvedValue({ season_report: draft({
+    title: 'Retitled elsewhere', content_revision: 4, sections: [{ id: 1, heading: 'Overview', body: 'Edited elsewhere', position: 0 }],
+  }) })
+  fireEvent.click(screen.getByRole('button', { name: 'Add timeline item' }))
+  fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Sample welcome night' } })
+  await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Save timeline item' })) })
+  expect((screen.getByLabelText('Title') as HTMLInputElement).value).toBe('Retitled elsewhere')
+  expect((screen.getByLabelText('Text') as HTMLTextAreaElement).value).toBe('Edited elsewhere')
+
+  fireEvent.change(screen.getByLabelText('Title'), { target: { value: 'My unsaved title' } })
+  fireEvent.change(screen.getByLabelText('Text'), { target: { value: 'My unsaved text' } })
+  vi.mocked(api.admin.getSeasonReport).mockResolvedValue({ season_report: draft({
+    title: 'Retitled again', content_revision: 5, sections: [{ id: 1, heading: 'Overview', body: 'Edited again', position: 0 }],
+  }) })
+  fireEvent.click(screen.getByRole('button', { name: 'Add timeline item' }))
+  fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Sample closing night' } })
+  await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Save timeline item' })) })
+  expect((screen.getByLabelText('Title') as HTMLInputElement).value).toBe('My unsaved title')
+  expect((screen.getByLabelText('Text') as HTMLTextAreaElement).value).toBe('My unsaved text')
+})

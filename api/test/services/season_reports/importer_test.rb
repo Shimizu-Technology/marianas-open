@@ -177,4 +177,34 @@ class SeasonReports::ImporterTest < ActiveSupport::TestCase
     SeasonReports::Importer.call(@data.merge("highlights" => []))
     assert_equal [], report.reload.highlights
   end
+
+  test "a first import racing another one for the same year fails with a clear error" do
+    # The other import inserts the year after this one checked for it but before it saves.
+    SeasonReport.define_singleton_method(:new) do |*args, **options, &block|
+      super(*args, **options, &block).tap do |report|
+        report.define_singleton_method(:_create_record) do |*create_args|
+          SeasonReport.insert_all!([ { year: report.year, title: "Other import" } ])
+          super(*create_args)
+        end
+      end
+    end
+
+    error = assert_raises(SeasonReports::Importer::Error) { SeasonReports::Importer.call(@data) }
+    assert_equal "Another import created the 2031 report at the same time; run the import again.", error.message
+  ensure
+    SeasonReport.singleton_class.remove_method(:new) if SeasonReport.singleton_class.method_defined?(:new, false)
+  end
+
+  test "pdf_public must be true or false when given and is kept when omitted" do
+    SeasonReports::Importer.call(@data.merge("pdf_public" => true))
+    error = assert_raises(SeasonReports::Importer::Error) { SeasonReports::Importer.call(@data.merge("pdf_public" => nil, "title" => "Changed")) }
+    assert_equal "pdf_public must be true or false", error.message
+    report = SeasonReport.find_by!(year: 2031)
+    assert_equal [ true, "Sample season in review" ], [ report.pdf_public, report.title ]
+
+    SeasonReports::Importer.call(@data)
+    assert report.reload.pdf_public, "an omitted key keeps the stored value"
+    SeasonReports::Importer.call(@data.merge("pdf_public" => false))
+    assert_not report.reload.pdf_public
+  end
 end

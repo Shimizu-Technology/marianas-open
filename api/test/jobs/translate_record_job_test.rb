@@ -209,4 +209,52 @@ class TranslateRecordJobTest < ActiveSupport::TestCase
     copy_b.update!(description: "New sample description")
     assert_equal({}, event.reload.translations.slice("name", "description"))
   end
+
+  test "an event refresh whose every field is stale still refreshes the event's schedule" do
+    org = Organization.create!(name: "Test Org", slug: "translate-cascade-org")
+    event = org.events.create!(name: "Sample Cup", slug: "sample-cup-cascade", status: "upcoming")
+    item = event.event_schedule_items.create!(time: "9:00", description: "Sample check-in")
+    perform_enqueued_jobs
+    item.update_columns(translation_status: "translated", translations: { "description" => { "ja" => "stale ja" } })
+    @calls.clear
+
+    # Every field was edited after this refresh was queued; those edits queue their own jobs.
+    outdated = event.translation_source_digests.transform_values { "outdated" }
+    TranslateRecordJob.perform_now("Event", event.id, "changed_fields" => nil, "cascade" => true, "source_digests" => outdated)
+    assert_empty @calls, "no parent text is sent once every field is stale"
+    perform_enqueued_jobs
+    assert_equal [ { "description" => "Sample check-in" } ], @calls
+    assert_equal "ja:Sample check-in", item.reload.translations.dig("description", "ja")
+  end
+
+  test "two saves in one transaction queue both fields" do
+    SeasonReport.transaction do
+      @report.update!(title: "Retitled in a batch")
+      @report.update!(summary: "Summarized in a batch")
+    end
+    assert_equal 1, enqueued_jobs.size
+    perform_enqueued_jobs
+    @report.reload
+    assert_equal "ja:Retitled in a batch", @report.translations.dig("title", "ja")
+    assert_equal "ja:Summarized in a batch", @report.translations.dig("summary", "ja")
+  end
+
+  test "a rolled-back save queues nothing for the next save" do
+    SeasonReport.transaction do
+      @report.update!(title: "Never committed")
+      raise ActiveRecord::Rollback
+    end
+    assert_no_enqueued_jobs
+    @report.reload.update!(summary: "Committed summary")
+    perform_enqueued_jobs
+    assert_equal [ { "summary" => "Committed summary" } ], @calls
+  end
+
+  test "translation writes run every time inside a query cache block" do
+    ActiveRecord::Base.cache do
+      %w[B C B].each { |text| @report.update!(translations: { "title" => { "ja" => text } }) }
+    end
+    assert_equal "B", @report.translations.dig("title", "ja")
+    assert_equal "B", @report.reload.translations.dig("title", "ja")
+  end
 end

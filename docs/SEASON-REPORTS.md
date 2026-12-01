@@ -101,7 +101,7 @@ UNPUBLISH=1 bin/rails "season_reports:import[report.json]"
 | `year` | Required, unique, a whole number (`2031` or `"2031"`). The public URL is `/reports/<year>`. |
 | `title`, `subtitle`, `summary` | `title` is required. Omitted text is cleared, because the file is the whole draft. |
 | `highlights` | Up to 8 `{ value, label }` pairs. Both parts are required. Only `label` is translated. |
-| `pdf_public` | Optional. Left unchanged when omitted. |
+| `pdf_public` | Optional `true` or `false`. Left unchanged when omitted; `null` stops the import. |
 | `sections[]` | `heading` (required) and `body`. Order follows the list. |
 | `items[]` | `kind`: `tournament`, `activity` or `campaign` (default `tournament` when `event_slug` is set, otherwise `activity`). `name` defaults to the linked event's name when that event is public; it is required for draft events and unknown slugs. Dates are `YYYY-MM-DD`. `date_text` overrides the displayed dates. Attendance values are display strings, up to 40 characters. |
 
@@ -112,3 +112,8 @@ UNPUBLISH=1 bin/rails "season_reports:import[report.json]"
 ## Attendance wording
 
 The timeline columns read **Local attendance** and **Visitors and participants**. Under the table: "Attendance figures as reported by MSJJF." followed by "For tournaments held outside Guam, the figures count people at that event, not visitors to Guam."
+
+## Known limitations
+
+- A record's translation status can briefly show the wrong value when edits overlap, for example `translated` while a newer edit is still waiting for its job. The translations still land, and translated text is always for the current English.
+- A stale translation that was supplied explicitly (assigned alongside the English) is only possible from code paths that write translations directly. The season report editor and the importer never do.

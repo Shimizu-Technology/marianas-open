@@ -20,6 +20,8 @@ class TranslateRecordJob < ApplicationJob
     fields = fresh_fields(record, digests)
     if fields.empty?
       Rails.logger.info("[TranslateRecordJob] Skipped #{class_name}##{record_id}: source changed since it was queued")
+      # The newer save's job doesn't cascade, so the children still need this refresh.
+      refresh_children(record) if cascade
       return
     end
 
@@ -73,11 +75,7 @@ class TranslateRecordJob < ApplicationJob
     end
     Rails.logger.info("[TranslateRecordJob] Translated #{class_name}##{record_id}: #{written.join(', ')}") if written.any?
 
-    if cascade && record.is_a?(Event)
-      record.event_schedule_items.where.not(translation_status: "pending").find_each(&:retranslate!)
-      record.prize_categories.where.not(translation_status: "pending").find_each(&:retranslate!)
-      record.event_accommodations.where.not(translation_status: "pending").find_each(&:retranslate!)
-    end
+    refresh_children(record) if cascade
   rescue GtTranslationService::TranslationError => e
     Rails.logger.error("[TranslateRecordJob] Failed #{class_name}##{record_id}: #{e.message}")
     # A failure only reports on text that is still current; a newer save owns the status otherwise.
@@ -89,6 +87,14 @@ class TranslateRecordJob < ApplicationJob
   end
 
   private
+
+  def refresh_children(record)
+    return unless record.is_a?(Event)
+
+    record.event_schedule_items.where.not(translation_status: "pending").find_each(&:retranslate!)
+    record.prize_categories.where.not(translation_status: "pending").find_each(&:retranslate!)
+    record.event_accommodations.where.not(translation_status: "pending").find_each(&:retranslate!)
+  end
 
   def fresh_fields(record, digests)
     current = record.translation_source_digests(digests.keys)

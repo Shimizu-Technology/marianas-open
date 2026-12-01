@@ -5,6 +5,7 @@ module Translatable
     before_save :track_translatable_changes
     after_save :write_translation_changes
     after_commit :enqueue_translation, on: [:create, :update], if: :has_translatable_changes?
+    after_rollback :discard_translatable_changes
   end
 
   class_methods do
@@ -69,9 +70,12 @@ module Translatable
 
   private
 
+  # Each save clears only its own fields' translations, but the fields to enqueue add up until
+  # commit, so a second save in the same transaction can't drop the first one's job.
   def track_translatable_changes
-    @_translatable_changes = translatable_attribute_names.select { |field| will_save_change_to_attribute?(field) }
-    @_translation_write = plan_translation_write(@_translatable_changes) if persisted?
+    changed = translatable_attribute_names.select { |field| will_save_change_to_attribute?(field) }
+    @_translatable_changes = (@_translatable_changes || []) | changed
+    @_translation_write = plan_translation_write(changed) if persisted?
   end
 
   # An update edits the stored translations field by field instead of writing this copy's whole
@@ -114,7 +118,8 @@ module Translatable
       "UPDATE #{self.class.quoted_table_name} SET translations = #{expression} WHERE #{self.class.quoted_primary_key} = ? RETURNING translations",
       *binds, id
     ])
-    stored = self.class.connection.select_value(sql)
+    # exec_query runs the write every time; select_value could answer from the query cache.
+    stored = self.class.connection.exec_query(sql).rows.first&.first
     self[:translations] = self.class.type_for_attribute("translations").deserialize(stored)
     clear_attribute_changes([ "translations" ])
   end
@@ -141,5 +146,10 @@ module Translatable
       "source_digests" => translation_source_digests(changed))
   ensure
     @_translatable_changes = nil
+  end
+
+  def discard_translatable_changes
+    @_translatable_changes = nil
+    @_translation_write = nil
   end
 end
