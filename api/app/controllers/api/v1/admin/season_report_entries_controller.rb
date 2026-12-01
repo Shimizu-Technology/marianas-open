@@ -35,6 +35,7 @@ module Api
 
           scope.transaction do
             ids.each_with_index { |id, index| scope.where(id: id).update_all(position: index, updated_at: Time.current) }
+            @report.bump_content_revision!
           end
           head :no_content
         end

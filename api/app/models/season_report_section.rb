@@ -3,6 +3,9 @@ class SeasonReportSection < ApplicationRecord
 
   belongs_to :season_report
 
+  after_save -> { SeasonReport.bump_content_revision!(season_report_id) }, if: :saved_changes?
+  after_destroy -> { SeasonReport.bump_content_revision!(season_report_id) }
+
   validates :heading, presence: true, length: { maximum: 200 }
   validates :position, numericality: { only_integer: true }
   validates :body, length: { maximum: 20_000 }

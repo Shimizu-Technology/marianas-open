@@ -95,3 +95,36 @@ it('never records admin pages and resumes replay on public pages', async () => {
   await waitFor(() => expect(client.stopSessionRecording).toHaveBeenCalledTimes(1));
   window.history.replaceState(null, '', '/');
 });
+
+it('treats mixed-case and encoded admin URLs as admin, on direct entry and navigation', async () => {
+  vi.resetModules();
+  vi.stubEnv('VITE_PUBLIC_POSTHOG_KEY', 'phc_test');
+  window.history.replaceState(null, '', '/Admin/Reports');
+  const frames: FrameRequestCallback[] = [];
+  vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => { frames.push(cb); return frames.length; });
+  vi.stubGlobal('cancelAnimationFrame', vi.fn());
+  vi.stubGlobal('requestIdleCallback', (cb: IdleRequestCallback) => { cb({ didTimeout: false, timeRemaining: () => 50 }); return 1; });
+  vi.stubGlobal('cancelIdleCallback', vi.fn());
+  const { PostHogProvider, PostHogPageView, isAdminPath } = await import('./PostHogProvider');
+  expect(['/admin', '/ADMIN', '/admin/', '/%61dmin/reports', '/Admin/reports/1/preview'].every(isAdminPath)).toBe(true);
+  expect(['/', '/reports', '/administrator', '/reports/admin'].some(isAdminPath)).toBe(false);
+  function Go({ to }: { to: string }) { const navigate = useNavigate(); return <button onClick={() => navigate(to)}>{to}</button>; }
+  render(
+    <MemoryRouter initialEntries={['/Admin/Reports']}>
+      <PostHogProvider><PostHogPageView /><Go to="/reports" /><Go to="/ADMIN/reports?edit=7" /></PostHogProvider>
+    </MemoryRouter>,
+  );
+  act(() => frames.shift()!(0)); act(() => frames.shift()!(16));
+  await waitFor(() => expect(client.init).toHaveBeenCalledWith('phc_test', expect.objectContaining({ disable_session_recording: true })));
+  await waitFor(() => expect(client.capture).toHaveBeenCalledWith('$pageview', expect.objectContaining({ area: 'admin' })));
+  expect(client.startSessionRecording).not.toHaveBeenCalled();
+
+  fireEvent.click(screen.getByRole('button', { name: '/reports' }));
+  await waitFor(() => expect(client.startSessionRecording).toHaveBeenCalledTimes(1));
+  expect(client.capture).toHaveBeenLastCalledWith('$pageview', expect.objectContaining({ area: 'public' }));
+
+  fireEvent.click(screen.getByRole('button', { name: '/ADMIN/reports?edit=7' }));
+  await waitFor(() => expect(client.stopSessionRecording).toHaveBeenCalledTimes(1));
+  expect(client.config.disable_session_recording).toBe(true);
+  window.history.replaceState(null, '', '/');
+});

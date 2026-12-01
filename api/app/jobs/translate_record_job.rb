@@ -13,9 +13,15 @@ class TranslateRecordJob < ApplicationJob
     record = klass.find_by(id: record_id)
     return unless record
 
-    # Older queued jobs carry no digest; they still guard against edits made while translating.
-    source_digest = options["source_digest"].presence || record.translation_source_digest(changed_fields)
-    return if stale_source?(record, changed_fields, source_digest)
+    # Each field is checked on its own: a later edit to one field queues its own job and must
+    # not cost the other fields their translation. Jobs queued without digests check against
+    # the source as it is now, which still guards against edits made while translating.
+    digests = options["source_digests"].presence || record.translation_source_digests(changed_fields)
+    fields = fresh_fields(record, digests)
+    if fields.empty?
+      Rails.logger.info("[TranslateRecordJob] Skipped #{class_name}##{record_id}: source changed since it was queued")
+      return
+    end
 
     service = GtTranslationService.new
     unless service.configured?
@@ -26,11 +32,7 @@ class TranslateRecordJob < ApplicationJob
     updates = {}
     list_updates = {}
 
-    text_fields = record.translatable_field_values
-    if changed_fields
-      text_fields = text_fields.select { |k, _| changed_fields.include?(k) }
-    end
-
+    text_fields = record.translatable_field_values.select { |k, _| fields.include?(k) }
     if text_fields.any?
       translations = service.translate_fields(text_fields, context: klass.translation_context)
       translations.each do |field, locales|
@@ -39,9 +41,7 @@ class TranslateRecordJob < ApplicationJob
     end
 
     json_configs = record.class.respond_to?(:translatable_json_field_names) ? record.class.translatable_json_field_names : []
-    if changed_fields
-      json_configs = json_configs.select { |c| changed_fields.include?(c[:field]) }
-    end
+    json_configs = json_configs.select { |c| fields.include?(c[:field].to_s) }
 
     json_configs.each do |config|
       field_name = config[:field].to_s
@@ -54,22 +54,24 @@ class TranslateRecordJob < ApplicationJob
       list_updates[field_name] = translated_items if translated_items
     end
 
-    # The API call is slow; an edit saved meanwhile queues its own job, so only write
-    # when the source still matches what was translated.
-    written = record.with_lock do
-      next false if stale_source?(record, changed_fields, source_digest)
-
+    # The API call is slow; an edit saved meanwhile queues its own job, so write only the
+    # fields whose source still matches what was translated.
+    written, skipped = record.with_lock do
+      current = fresh_fields(record, digests)
+      skipped = digests.keys - current
       merged = record.translations.deep_dup
-      updates.each { |field, locales| merged[field] = (merged[field] || {}).merge(locales) }
-      merged.merge!(list_updates)
-      record.update_columns(translations: merged, translation_status: "translated")
-      true
+      updates.slice(*current).each { |field, locales| merged[field] = (merged[field] || {}).merge(locales) }
+      merged.merge!(list_updates.slice(*current))
+      # A superseded field's newer job is queued and owns the status, which its save set to pending.
+      columns = { translations: merged }
+      columns[:translation_status] = "translated" if skipped.empty?
+      record.update_columns(columns)
+      [ (updates.keys + list_updates.keys) & current, skipped ]
     end
-    unless written
-      Rails.logger.info("[TranslateRecordJob] Skipped #{class_name}##{record_id}: source changed while translating")
-      return
+    if skipped.any?
+      Rails.logger.info("[TranslateRecordJob] Skipped #{class_name}##{record_id} #{skipped.join(', ')}: source changed while translating")
     end
-    Rails.logger.info("[TranslateRecordJob] Translated #{class_name}##{record_id}: #{(updates.keys + list_updates.keys).join(', ')}") if updates.any? || list_updates.any?
+    Rails.logger.info("[TranslateRecordJob] Translated #{class_name}##{record_id}: #{written.join(', ')}") if written.any?
 
     if cascade && record.is_a?(Event)
       record.event_schedule_items.where.not(translation_status: "pending").find_each(&:retranslate!)
@@ -78,13 +80,19 @@ class TranslateRecordJob < ApplicationJob
     end
   rescue GtTranslationService::TranslationError => e
     Rails.logger.error("[TranslateRecordJob] Failed #{class_name}##{record_id}: #{e.message}")
-    record&.update_column(:translation_status, "failed")
+    # A failure only reports on text that is still current; a newer save owns the status otherwise.
+    return unless record && digests
+
+    record.with_lock do
+      record.update_column(:translation_status, "failed") if fresh_fields(record, digests).size == digests.size
+    end
   end
 
   private
 
-  def stale_source?(record, changed_fields, digest)
-    record.translation_source_digest(changed_fields) != digest
+  def fresh_fields(record, digests)
+    current = record.translation_source_digests(digests.keys)
+    digests.keys.select { |field| current[field] == digests[field] }
   end
 
   def translate_json_array(service, items, sub_fields, nested, context)

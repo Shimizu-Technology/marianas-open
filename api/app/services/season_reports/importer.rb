@@ -69,7 +69,8 @@ module SeasonReports
 
         # The file is the whole draft: omitted text clears. pdf_public stays an admin choice unless given.
         report.assign_attributes(REPORT_FIELDS.index_with { |field| @data[field] })
-        report.highlights = @data["highlights"] || []
+        # Only a missing or null list clears; false or any other non-list fails validation.
+        report.highlights = @data["highlights"].nil? ? [] : @data["highlights"]
         report.pdf_public = @data["pdf_public"] if @data.key?("pdf_public")
         report.published = false
         save!(report, "report")

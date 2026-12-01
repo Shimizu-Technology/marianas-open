@@ -5,6 +5,9 @@ module Api
         include ActiveStorage::SetCurrent
 
         before_action :set_report, except: [ :index, :create ]
+        before_action :reject_invalid_highlights, only: [ :create, :update ]
+
+        STALE_REVISION_MESSAGE = "This report changed since you loaded it. Review the latest version, then publish.".freeze
 
         def index
           reports = SeasonReport.newest_first.includes(:sections, :items)
@@ -43,9 +46,16 @@ module Api
           head :no_content
         end
 
+        # The editor sends the content_revision it showed, so a publish never puts live content
+        # (an import, another admin's edit) that nobody reviewed.
         def publish
-          @report.publish!
+          revision = params[:content_revision].to_s
+          return render json: { error: "content_revision is required. Reload the report, then publish." }, status: :unprocessable_entity unless revision.match?(/\A\d+\z/)
+
+          @report.publish!(revision: revision.to_i)
           render_report
+        rescue SeasonReport::StaleRevision
+          render json: { error: STALE_REVISION_MESSAGE, code: "stale_revision" }, status: :conflict
         end
 
         def unpublish
@@ -66,8 +76,12 @@ module Api
           attach(:cover_image, params[:image], "No image provided")
         end
 
+        # purge deletes the stored object now, so its public object URL stops working.
         def remove_cover
-          @report.cover_image.purge if @report.cover_image.attached?
+          if @report.cover_image.attached?
+            @report.cover_image.purge
+            @report.bump_content_revision!
+          end
           render_report
         end
 
@@ -76,7 +90,10 @@ module Api
         end
 
         def remove_pdf
-          @report.pdf.purge if @report.pdf.attached?
+          if @report.pdf.attached?
+            @report.pdf.purge
+            @report.bump_content_revision!
+          end
           @report.update!(pdf_public: false)
           render_report
         end
@@ -91,8 +108,21 @@ module Api
 
         def report_params
           permitted = params.permit(:year, :title, :subtitle, :summary, :pdf_public, highlights: [ :value, :label ])
-          permitted[:highlights] = [] if params.key?(:highlights) && params[:highlights].blank?
+          permitted[:highlights] = [] if params.key?(:highlights) && (params[:highlights].nil? || params[:highlights] == [])
           permitted
+        end
+
+        # Checked on the raw param: strong params would drop a malformed value and save an empty list.
+        # [] or null clears the highlights; anything else that isn't a list of objects is refused.
+        def reject_invalid_highlights
+          return unless params.key?(:highlights)
+
+          raw = params[:highlights]
+          valid = raw.nil? || (raw.is_a?(Array) && raw.all? do |entry|
+            entry.is_a?(ActionController::Parameters) &&
+              entry.slice(:value, :label).values.none? { |part| part.is_a?(Array) || part.is_a?(ActionController::Parameters) }
+          end)
+          render_errors_list([ "Highlights must be a list of { value, label } entries" ]) unless valid
         end
 
         # A persisted attach saves the record, so validation failures leave the previous file in place.
@@ -108,9 +138,13 @@ module Api
           upload.tempfile.rewind
           return render_errors_list([ "#{rule[:label]} must be #{rule[:description]}" ]) unless rule[:types].include?(content_type)
 
+          # Replacing a file purges the old one when the save commits (dependent: :purge).
           attached = @report.public_send(name).attach(io: upload.tempfile, filename: upload.original_filename.presence || "upload",
             content_type: content_type, identify: false)
-          attached ? render_report : render_errors(@report)
+          return render_errors(@report) unless attached
+
+          @report.bump_content_revision!
+          render_report
         end
 
         def render_report

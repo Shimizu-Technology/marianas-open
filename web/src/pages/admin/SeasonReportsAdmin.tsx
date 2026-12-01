@@ -149,7 +149,7 @@ function NewReportForm({ onCreated, onCancel }: { onCreated: (id: number) => voi
 
   return (
     <Card title="New season report" description="Start with the year and a title. You can add everything else next.">
-      <fieldset disabled={readOnly} className="grid gap-4 sm:grid-cols-[8rem_minmax(0,1fr)]">
+      <fieldset disabled={readOnly || saving} className="grid gap-4 sm:grid-cols-[8rem_minmax(0,1fr)]">
         <div>
           <label htmlFor="new-report-year" className={labelClass}>Year</label>
           <input id="new-report-year" inputMode="numeric" value={year} onChange={e => setYear(e.target.value.replace(/\D/g, '').slice(0, 4))} className={inputClass} />
@@ -637,6 +637,8 @@ function ReportEditor({ id, onClose }: { id: number; onClose: () => void }) {
   const [publishing, setPublishing] = useState(false)
   const [confirm, setConfirm] = useState<'publish' | 'unpublish' | 'delete' | null>(null)
   const [notice, setNotice] = useState<{ kind: 'ok' | 'error'; text: string; retry?: boolean } | null>(null)
+  // Bumped to refill the details form from a fresh load; it only seeds its state on mount.
+  const [detailsVersion, setDetailsVersion] = useState(0)
   const loaded = useRef(false)
 
   // A failed refresh after an edit keeps the editor (and any unsaved text) on screen.
@@ -660,11 +662,21 @@ function ReportEditor({ id, onClose }: { id: number; onClose: () => void }) {
     setPublishing(true)
     setNotice(null)
     try {
-      setReport((await api.admin.setSeasonReportPublished(report.id, published)).season_report)
+      const res = published
+        ? await api.admin.publishSeasonReport(report.id, report.content_revision ?? 0)
+        : await api.admin.unpublishSeasonReport(report.id)
+      setReport(res.season_report)
       void invalidateSeasonReportStatus()
       setNotice({ kind: 'ok', text: published ? `Published. The report is live at /reports/${report.year}.` : 'Unpublished. The public page is hidden again.' })
     } catch (err) {
       setNotice({ kind: 'error', text: errorMessage(err, 'That did not work') })
+      // 409: the content changed (an import, another admin) since this page loaded it. Show the
+      // latest version so the admin reviews what would actually go live. Publishing is blocked
+      // while the details form has unsaved changes, so refilling it loses nothing.
+      if ((err as { status?: number }).status === 409) {
+        await reload()
+        setDetailsVersion(version => version + 1)
+      }
     } finally {
       setPublishing(false)
     }
@@ -722,7 +734,7 @@ function ReportEditor({ id, onClose }: { id: number; onClose: () => void }) {
       )}
       {notice && <p role={notice.kind === 'error' ? 'alert' : 'status'} className={`border px-4 py-2 text-sm ${notice.kind === 'error' ? 'border-red-500/20 bg-red-500/10 text-red-400' : 'border-green-500/20 bg-green-500/10 text-green-400'}`}>{notice.text}{notice.retry && <button type="button" onClick={() => { setNotice(null); reload() }} className="ml-2 underline">Try again</button>}</p>}
 
-      <DetailsCard key={report.id} report={report} onSaved={setReport} onDirtyChange={setDetailsDirty} />
+      <DetailsCard key={`${report.id}-${detailsVersion}`} report={report} onSaved={setReport} onDirtyChange={setDetailsDirty} />
       <FilesCard report={report} onChange={setReport} />
       <SectionsCard report={report} reload={reload} />
       <ItemsCard report={report} reload={reload} />

@@ -3,6 +3,7 @@ module Translatable
 
   included do
     before_save :track_translatable_changes
+    after_save :write_translation_changes
     after_commit :enqueue_translation, on: [:create, :update], if: :has_translatable_changes?
   end
 
@@ -51,38 +52,71 @@ module Translatable
 
     update_column(:translation_status, "pending")
     TranslateRecordJob.perform_later(self.class.name, id, "changed_fields" => nil, "cascade" => true,
-      "source_digest" => translation_source_digest(nil))
+      "source_digests" => translation_source_digests)
   end
 
-  # Fingerprint of the English source for the given fields (all when nil). A job compares it
-  # before writing so text queued before a later edit never lands on the newer source.
-  def translation_source_digest(fields)
-    fields ||= self.class.translatable_field_names + self.class.translatable_json_field_names.map { |c| c[:field] }
-    Digest::SHA256.hexdigest(fields.sort.index_with { |field| canonical_translation_source(send(field)) }.to_json)
+  def translatable_attribute_names
+    self.class.translatable_field_names + self.class.translatable_json_field_names.map { |c| c[:field] }
+  end
+
+  # Fingerprint of each field's English source (all fields when nil). A job compares them
+  # field by field so text queued before a later edit never lands on the newer source.
+  def translation_source_digests(fields = nil)
+    (fields || translatable_attribute_names).index_with do |field|
+      Digest::SHA256.hexdigest(canonical_translation_source(send(field)).to_json)
+    end
   end
 
   private
 
   def track_translatable_changes
-    @_translatable_changes = []
-    self.class.translatable_field_names.each do |f|
-      @_translatable_changes << f if will_save_change_to_attribute?(f)
-    end
-    self.class.translatable_json_field_names.each do |c|
-      @_translatable_changes << c[:field] if will_save_change_to_attribute?(c[:field])
-    end
-    drop_stale_translations(@_translatable_changes)
+    @_translatable_changes = translatable_attribute_names.select { |field| will_save_change_to_attribute?(field) }
+    @_translation_write = plan_translation_write(@_translatable_changes) if persisted?
   end
 
-  # Stored translations of a changed field describe the old text (and, for lists, the old
-  # order), so drop them in the same save; readers fall back to English until the job runs.
-  # Translations the caller assigned alongside the new source are kept as given.
-  def drop_stale_translations(fields)
-    return if fields.empty? || attribute_came_from_user?("translations")
+  # An update edits the stored translations field by field instead of writing this copy's whole
+  # column, so a copy loaded before another save (or a finished job) can't restore what it cleared.
+  # Translations the caller changed (by assignment or in place) are written, and so are assigned
+  # translations for a field whose source changes in the same save, even when they look unchanged.
+  # Stored translations of any other changed field describe the old text (and, for lists, the old
+  # order), so they go in the same save; readers fall back to English until the job runs.
+  def plan_translation_write(changed_fields)
+    supplied = {}
+    removed = []
+    assigned = attribute_came_from_user?("translations")
+    if assigned || will_save_change_to_attribute?("translations")
+      before = attribute_in_database("translations") || {}
+      after = translations || {}
+      supplied = after.select { |field, value| before[field] != value || (assigned && changed_fields.include?(field)) }
+      removed = before.keys - after.keys
+      clear_attribute_changes([ "translations" ])
+    end
+    removed |= changed_fields - supplied.keys
+    { supplied: supplied, removed: removed } if supplied.any? || removed.any?
+  end
 
-    current = translations || {}
-    stale = fields.select { |field| current.key?(field) }
-    self.translations = current.except(*stale) if stale.any?
+  def write_translation_changes
+    plan = @_translation_write
+    @_translation_write = nil
+    return unless plan
+
+    expression = "translations"
+    binds = []
+    if plan[:removed].any?
+      expression = "(#{expression} - ARRAY[?]::text[])"
+      binds << plan[:removed]
+    end
+    if plan[:supplied].any?
+      expression = "#{expression} || ?::jsonb"
+      binds << plan[:supplied].to_json
+    end
+    sql = self.class.sanitize_sql_array([
+      "UPDATE #{self.class.quoted_table_name} SET translations = #{expression} WHERE #{self.class.quoted_primary_key} = ? RETURNING translations",
+      *binds, id
+    ])
+    stored = self.class.connection.select_value(sql)
+    self[:translations] = self.class.type_for_attribute("translations").deserialize(stored)
+    clear_attribute_changes([ "translations" ])
   end
 
   def canonical_translation_source(value)
@@ -104,7 +138,7 @@ module Translatable
     changed = @_translatable_changes || []
     update_column(:translation_status, "pending")
     TranslateRecordJob.perform_later(self.class.name, id, "changed_fields" => changed, "cascade" => false,
-      "source_digest" => translation_source_digest(changed))
+      "source_digests" => translation_source_digests(changed))
   ensure
     @_translatable_changes = nil
   end

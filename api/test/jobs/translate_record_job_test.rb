@@ -100,11 +100,113 @@ class TranslateRecordJobTest < ActiveSupport::TestCase
     assert_equal [ { "value" => "2", "label" => "ja:second sample" } ], @report.reload.translations.dig("highlights", "ja")
   end
 
+  test "a copy loaded before another save cannot restore the translation that save cleared" do
+    @report.update_columns(summary: "Sample summary",
+      translations: { "title" => { "ja" => "old ja title" }, "summary" => { "ja" => "old ja summary" } })
+    copy_a = SeasonReport.find(@report.id)
+    copy_b = SeasonReport.find(@report.id)
+
+    copy_a.update!(title: "Retitled season")
+    copy_b.update!(summary: "Rewritten summary")
+    assert_equal({}, @report.reload.translations.slice("title", "summary"))
+    assert_equal({}, copy_b.translations.slice("title", "summary"), "the saved copy holds the stored value")
+  end
+
+  test "a finished job's translation survives a save from a copy loaded before it ran" do
+    stale_copy = SeasonReport.find(@report.id)
+    @report.update!(title: "Fresh title")
+    perform_enqueued_jobs
+    assert_equal "ja:Fresh title", @report.reload.translations.dig("title", "ja")
+
+    stale_copy.update!(subtitle: "A sample subtitle")
+    assert_equal "ja:Fresh title", @report.reload.translations.dig("title", "ja")
+  end
+
+  test "translations changed in place alongside the new source are kept, and merged per field" do
+    @report.update_columns(translations: { "title" => { "ja" => "old ja title" }, "summary" => { "ja" => "old ja summary" } })
+    stale_copy = SeasonReport.find(@report.id)
+    @report.update_columns(translations: @report.translations.merge("subtitle" => { "ja" => "written meanwhile" }))
+
+    stale_copy.translations["title"] = { "ja" => "fresh ja title" }
+    stale_copy.title = "Corrected season"
+    stale_copy.save!
+    stored = @report.reload.translations
+    assert_equal({ "ja" => "fresh ja title" }, stored["title"])
+    assert_equal "old ja summary", stored.dig("summary", "ja")
+    assert_equal "written meanwhile", stored.dig("subtitle", "ja"), "keys the copy never saw are left alone"
+  end
+
+  test "translations assigned with a source change are kept even when they equal the stored ones" do
+    @report.update_columns(translations: { "title" => { "ja" => "kept ja title" } })
+    @report.reload.update!(title: "Corrected season", translations: @report.translations.deep_dup)
+    assert_equal "kept ja title", @report.reload.translations.dig("title", "ja")
+  end
+
+  test "a superseded field is skipped while the batch's other fields are written" do
+    @report.update!(title: "Batch title", summary: "Batch summary")
+    batch_job = enqueued_jobs.last
+    clear_enqueued_jobs
+    @report.update!(title: "Newest title")
+    newest_job = enqueued_jobs.last
+
+    TranslateRecordJob.perform_now(*ActiveJob::Arguments.deserialize(batch_job["arguments"]))
+    @report.reload
+    assert_equal "ja:Batch summary", @report.translations.dig("summary", "ja")
+    assert_nil @report.translations["title"]
+    assert_equal "pending", @report.translation_status, "the title is still waiting on its own job"
+    assert_equal [ { "summary" => "Batch summary" } ], @calls, "only fresh fields are sent"
+
+    TranslateRecordJob.perform_now(*ActiveJob::Arguments.deserialize(newest_job["arguments"]))
+    @report.reload
+    assert_equal "ja:Newest title", @report.translations.dig("title", "ja")
+    assert_equal "ja:Batch summary", @report.translations.dig("summary", "ja")
+    assert_equal "translated", @report.translation_status
+  end
+
+  test "a field superseded during the API call is skipped and leaves the status pending" do
+    report = @report
+    GtTranslationService.define_method(:translate_fields) do |fields, context: nil|
+      report.class.where(id: report.id).update_all(title: "Edited mid-flight", translation_status: "pending")
+      fields.transform_values { |text| { "ja" => "ja:#{text}" } }
+    end
+    @report.update!(title: "Being translated", summary: "Also translated")
+    perform_enqueued_jobs
+
+    @report.reload
+    assert_nil @report.translations["title"]
+    assert_equal "ja:Also translated", @report.translations.dig("summary", "ja")
+    assert_equal "pending", @report.translation_status
+  end
+
+  test "a failure does not overwrite the status of a save made while translating" do
+    report = @report
+    GtTranslationService.define_method(:translate_fields) do |*, **|
+      report.class.where(id: report.id).update_all(title: "Edited mid-flight", translation_status: "translated")
+      raise GtTranslationService::TranslationError, "sample outage"
+    end
+    @report.update!(title: "First wording")
+    perform_enqueued_jobs
+    assert_equal "translated", @report.reload.translation_status
+
+    GtTranslationService.define_method(:translate_fields) { |*, **| raise GtTranslationService::TranslationError, "sample outage" }
+    @report.update!(title: "Second wording")
+    perform_enqueued_jobs
+    assert_equal "failed", @report.reload.translation_status
+  end
+
   test "other translatable models drop stale translations too" do
     org = Organization.create!(name: "Test Org", slug: "translate-job-org")
     event = org.events.create!(name: "Sample Cup", slug: "sample-cup-translate", status: "upcoming",
       translations: { "name" => { "ja" => "old cup" } })
     event.update!(name: "Renamed Sample Cup")
     assert_nil event.reload.translations["name"]
+
+    event.update_columns(description: "Sample description",
+      translations: { "name" => { "ja" => "ja cup" }, "description" => { "ja" => "ja description" } })
+    copy_a = Event.find(event.id)
+    copy_b = Event.find(event.id)
+    copy_a.update!(name: "Sample Cup Again")
+    copy_b.update!(description: "New sample description")
+    assert_equal({}, event.reload.translations.slice("name", "description"))
   end
 end

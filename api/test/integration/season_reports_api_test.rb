@@ -1,6 +1,8 @@
 require "test_helper"
 
 class SeasonReportsApiTest < ActionDispatch::IntegrationTest
+  include ActiveJob::TestHelper
+
   setup do
     @url_options = Rails.application.routes.default_url_options.dup
     Rails.application.routes.default_url_options[:host] = "test.host"
@@ -110,7 +112,9 @@ class SeasonReportsApiTest < ActionDispatch::IntegrationTest
     patch "/api/v1/admin/season-reports/#{id}/sections/#{a}", headers: auth(@staff), as: :json, params: { position: "" }
     assert_response :unprocessable_entity
 
-    post "/api/v1/admin/season-reports/#{id}/publish", headers: auth(@staff)
+    get "/api/v1/admin/season-reports/#{id}", headers: auth(@staff)
+    post "/api/v1/admin/season-reports/#{id}/publish", headers: auth(@staff), as: :json,
+      params: { content_revision: response.parsed_body.dig("season_report", "content_revision") }
     assert_response :success
     get "/api/v1/season-reports/2033"
     assert_response :success
@@ -121,6 +125,138 @@ class SeasonReportsApiTest < ActionDispatch::IntegrationTest
     post "/api/v1/admin/season-reports/#{id}/unpublish", headers: auth(@staff)
     get "/api/v1/season-reports/2033"
     assert_response :not_found
+  end
+
+  def admin_revision(report = @report)
+    get "/api/v1/admin/season-reports/#{report.id}", headers: auth(@staff)
+    response.parsed_body.dig("season_report", "content_revision")
+  end
+
+  def publish_with(revision, report = @report)
+    post "/api/v1/admin/season-reports/#{report.id}/publish", headers: auth(@staff), as: :json, params: { content_revision: revision }
+  end
+
+  test "publishing applies only to the revision the admin loaded" do
+    loaded = admin_revision
+    SeasonReports::Importer.call({ "year" => 2032, "title" => "Imported sample season",
+      "sections" => [ { "heading" => "Imported overview" } ] })
+
+    publish_with(loaded)
+    assert_response :conflict
+    assert_equal "This report changed since you loaded it. Review the latest version, then publish.", response.parsed_body["error"]
+    assert_not @report.reload.published?
+
+    post "/api/v1/admin/season-reports/#{@report.id}/publish", headers: auth(@staff)
+    assert_response :unprocessable_entity
+    assert_not @report.reload.published?
+
+    publish_with(admin_revision)
+    assert_response :success
+    assert @report.reload.published?
+    get "/api/v1/season-reports/2032"
+    assert_equal [ "Imported overview" ], response.parsed_body.dig("season_report", "sections").map { |section| section["heading"] }
+  end
+
+  test "every content change moves the revision; translations and publishing do not" do
+    seen = [ admin_revision ]
+    changed = lambda do |label|
+      revision = admin_revision
+      assert_operator revision, :>, seen.last, label
+      seen << revision
+    end
+    section = @report.sections.first
+    patch "/api/v1/admin/season-reports/#{@report.id}", headers: auth(@staff), as: :json, params: { highlights: [ { value: "8+", label: "sample countries" } ] }
+    changed.call("highlights")
+    patch "/api/v1/admin/season-reports/#{@report.id}/sections/#{section.id}", headers: auth(@staff), as: :json, params: { body: "Edited body." }
+    changed.call("section edit")
+    post "/api/v1/admin/season-reports/#{@report.id}/sections", headers: auth(@staff), as: :json, params: { heading: "Second" }
+    changed.call("section added")
+    post "/api/v1/admin/season-reports/#{@report.id}/sections/reorder", headers: auth(@staff), as: :json, params: { ids: @report.sections.reload.map(&:id).reverse }
+    changed.call("reorder")
+    delete "/api/v1/admin/season-reports/#{@report.id}/items/#{@report.items.first.id}", headers: auth(@staff)
+    changed.call("item removed")
+    post "/api/v1/admin/season-reports/#{@report.id}/upload_cover", headers: auth(@staff), params: { image: upload(PNG, "image/png", "cover.png") }
+    assert_equal seen.last + 1, response.parsed_body.dig("season_report", "content_revision"), "upload responses carry the new revision"
+    changed.call("cover")
+
+    @report.reload.update_columns(translations: { "title" => { "ja" => "サンプル2" } }, translation_status: "translated")
+    patch "/api/v1/admin/season-reports/#{@report.id}", headers: auth(@staff), as: :json, params: { title: "Sample season" }
+    publish_with(seen.last)
+    assert_response :success
+    assert_equal seen.last, admin_revision
+  end
+
+  test "the public report reads the parent and its rows from one read-only snapshot" do
+    @report.publish!
+    isolation = []
+    callback = lambda do |*, payload|
+      next unless payload[:sql].match?(/season_report/)
+
+      isolation << payload[:connection].current_transaction.isolation
+    end
+    ActiveSupport::Notifications.subscribed(callback, "sql.active_record") { get "/api/v1/season-reports/2032" }
+    assert_response :success
+    assert_operator isolation.size, :>=, 3
+    assert_equal [ :repeatable_read ], isolation.uniq
+  end
+
+  test "invalid highlights are refused and leave the saved list unchanged" do
+    [ false, "sample", { value: "1", label: "x" }, [ "sample" ], [ { value: [ "1" ], label: "x" } ] ].each do |bad|
+      patch "/api/v1/admin/season-reports/#{@report.id}", headers: auth(@staff), as: :json, params: { highlights: bad, title: "Changed" }
+      assert_response :unprocessable_entity, bad.inspect
+      assert_equal [ "Highlights must be a list of { value, label } entries" ], response.parsed_body["errors"]
+    end
+    post "/api/v1/admin/season-reports", headers: auth(@staff), as: :json, params: { year: 2040, title: "Bad", highlights: false }
+    assert_response :unprocessable_entity
+    assert_not SeasonReport.exists?(year: 2040)
+    @report.reload
+    assert_equal "Sample season", @report.title
+    assert_equal [ { "value" => "7+", "label" => "sample countries" } ], @report.highlights
+
+    patch "/api/v1/admin/season-reports/#{@report.id}", headers: auth(@staff), as: :json, params: { highlights: [] }
+    assert_response :success
+    assert_equal [], @report.reload.highlights
+  end
+
+  def stored?(blob) = ActiveStorage::Blob.exists?(blob.id) || blob.service.exist?(blob.key)
+
+  test "removing or replacing the PDF deletes the old file at once" do
+    post "/api/v1/admin/season-reports/#{@report.id}/upload_pdf", headers: auth(@staff), params: { file: upload("%PDF-1.4 first", "application/pdf", "first.pdf") }
+    first = @report.reload.pdf.blob
+    get "/api/v1/admin/season-reports/#{@report.id}/pdf", headers: auth(@staff)
+    first_link = URI(response.parsed_body["url"]).request_uri
+
+    assert_no_enqueued_jobs(only: ActiveStorage::PurgeJob) do
+      post "/api/v1/admin/season-reports/#{@report.id}/upload_pdf", headers: auth(@staff), params: { file: upload("%PDF-1.4 second", "application/pdf", "second.pdf") }
+    end
+    assert_response :success
+    assert_not stored?(first), "the replaced PDF is gone from storage"
+    get first_link
+    assert_response :not_found
+    second = @report.reload.pdf.blob
+
+    delete "/api/v1/admin/season-reports/#{@report.id}/remove_pdf", headers: auth(@staff)
+    assert_response :success
+    assert_not stored?(second), "the removed PDF is gone from storage"
+    assert_not @report.reload.pdf.attached?
+  end
+
+  test "removing or replacing the cover deletes the old image at once" do
+    post "/api/v1/admin/season-reports/#{@report.id}/upload_cover", headers: auth(@staff), params: { image: upload(PNG, "image/png", "first.png") }
+    first = @report.reload.cover_image.blob
+    first_url = URI(response.parsed_body.dig("season_report", "cover_image_url")).request_uri
+    get first_url
+    assert_response :redirect
+
+    post "/api/v1/admin/season-reports/#{@report.id}/upload_cover", headers: auth(@staff), params: { image: upload(PNG, "image/png", "second.png") }
+    assert_not stored?(first)
+    get first_url
+    assert_response :not_found
+    second = @report.reload.cover_image.blob
+
+    delete "/api/v1/admin/season-reports/#{@report.id}/remove_cover", headers: auth(@staff)
+    assert_not stored?(second)
+    assert_nil response.parsed_body.dig("season_report", "cover_image_url")
   end
 
   test "entries are scoped to their report" do
@@ -137,7 +273,7 @@ class SeasonReportsApiTest < ActionDispatch::IntegrationTest
 
   def follow_pdf_redirect
     assert_response :redirect
-    assert_equal "no-store", response.headers["Cache-Control"]
+    assert_equal "private, no-store", response.headers["Cache-Control"]
     link = URI(response.location).request_uri
     travel(SeasonReport::PDF_LINK_LIFETIME + 1.minute) do
       get link

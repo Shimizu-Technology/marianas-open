@@ -4,6 +4,9 @@ class SeasonReportItem < ApplicationRecord
   KINDS = %w[tournament activity campaign].freeze
 
   belongs_to :season_report
+
+  after_save -> { SeasonReport.bump_content_revision!(season_report_id) }, if: :saved_changes?
+  after_destroy -> { SeasonReport.bump_content_revision!(season_report_id) }
   belongs_to :event, optional: true
 
   validates :kind, inclusion: { in: KINDS }

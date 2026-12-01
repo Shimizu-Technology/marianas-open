@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import type { PostHog } from 'posthog-js';
-import { useLocation } from 'react-router-dom';
+import { matchRoutes, useLocation } from 'react-router-dom';
 import { useAuthContext } from '../contexts/AuthContext';
 
 const POSTHOG_KEY = import.meta.env.VITE_PUBLIC_POSTHOG_KEY;
@@ -11,8 +11,11 @@ const PostHogContext = createContext<PostHog | undefined>(undefined);
 let clientPromise: Promise<PostHog> | undefined;
 export function usePostHog() { return useContext(PostHogContext); }
 
-// Staff screens hold drafts and private data, so session replay never records /admin.
-const isAdminPath = (pathname: string) => pathname === '/admin' || pathname.startsWith('/admin/');
+// Staff screens hold drafts and private data, so session replay never records /admin. The
+// router's own matcher decides, so every URL that reaches an admin route (any letter case,
+// percent-encoded, trailing slash) counts as admin. It must cover each admin route in App.tsx.
+const ADMIN_ROUTES = [{ path: '/admin/*' }];
+export const isAdminPath = (pathname: string) => Boolean(matchRoutes(ADMIN_ROUTES, pathname));
 
 // Uses the config flag rather than sessionRecordingStarted(), which stays false while replay
 // waits for remote config and would let a pending recording start on an admin page.
@@ -57,7 +60,7 @@ export function PostHogPageView() {
       $pathname: location.pathname,
       $search: location.search,
       $hash: location.hash,
-      area: location.pathname.startsWith('/admin') ? 'admin' : 'public',
+      area: isAdminPath(location.pathname) ? 'admin' : 'public',
     });
     lastPath.current = path;
   }, [location, client]);

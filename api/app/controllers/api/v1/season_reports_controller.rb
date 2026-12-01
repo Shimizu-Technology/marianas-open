@@ -13,11 +13,16 @@ module Api
         render json: { visible: latest.present?, latest: latest && latest.summary_json.slice("year", "title", "translations") }
       end
 
+      # One snapshot for the parent and its children, so a published report is never served
+      # with rows an import is writing at the same moment.
       def show
-        report = published_report
-        return render json: { error: "Season report not found" }, status: :not_found unless report
+        json = SeasonReport.consistent_read do
+          report = published_report
+          report&.report_json
+        end
+        return render json: { error: "Season report not found" }, status: :not_found unless json
 
-        render json: { season_report: report.report_json }
+        render json: { season_report: json }
       end
 
       # Checked on every request so unpublishing or hiding the PDF takes effect at once.
@@ -25,7 +30,8 @@ module Api
         report = published_report
         return render json: { error: "Report PDF not found" }, status: :not_found unless report&.pdf_available?
 
-        response.headers["Cache-Control"] = "no-store"
+        # The signed link is per request; no shared or browser cache may keep the redirect.
+        response.headers["Cache-Control"] = "private, no-store"
         redirect_to report.pdf_download_url, allow_other_host: true
       end
 

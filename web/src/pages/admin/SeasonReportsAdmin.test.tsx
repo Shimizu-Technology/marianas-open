@@ -6,7 +6,7 @@ import { AdminAccessContext } from '../../contexts/AdminAccessContext'
 import { api, type SeasonReport } from '../../services/api'
 
 vi.mock('../../services/api', () => ({ api: { getSeasonReportStatus: vi.fn(async () => ({ visible: true, latest: null })), admin: {
-  getSeasonReports: vi.fn(), getSeasonReport: vi.fn(), updateSeasonReport: vi.fn(), setSeasonReportPublished: vi.fn(),
+  getSeasonReports: vi.fn(), getSeasonReport: vi.fn(), updateSeasonReport: vi.fn(), publishSeasonReport: vi.fn(), unpublishSeasonReport: vi.fn(),
   saveSeasonReportSection: vi.fn(), saveSeasonReportItem: vi.fn(), reorderSeasonReportEntries: vi.fn(), getEvents: vi.fn(),
   createSeasonReport: vi.fn(), getSeasonReportPdfLink: vi.fn(),
 } } }))
@@ -16,7 +16,7 @@ function draft(overrides: Partial<SeasonReport> = {}): SeasonReport {
     id: 7, year: 2031, title: 'Sample season', subtitle: null, summary: 'Sample intro.', cover_image_url: null, published_at: null,
     published: false, pdf_public: false, pdf_available: false, pdf_attached: false, pdf_filename: null, highlights: [{ value: '9+', label: 'sample countries' }],
     sections: [{ id: 1, heading: 'Overview', body: 'Sample', position: 0 }, { id: 2, heading: 'Goals', body: null, position: 1 }],
-    items: [], photos: [], ...overrides,
+    items: [], photos: [], content_revision: 3, ...overrides,
   }
 }
 
@@ -52,8 +52,8 @@ it('lets viewers read and preview a draft without changing it', async () => {
 })
 
 it('saves details, blocks publishing with unsaved changes, then publishes after confirmation', async () => {
-  vi.mocked(api.admin.updateSeasonReport).mockImplementation(async (_id, data) => ({ season_report: draft({ title: data.title as string }) }))
-  vi.mocked(api.admin.setSeasonReportPublished).mockResolvedValue({ season_report: draft({ title: 'Renamed season', published: true }) })
+  vi.mocked(api.admin.updateSeasonReport).mockImplementation(async (_id, data) => ({ season_report: draft({ title: data.title as string, content_revision: 4 }) }))
+  vi.mocked(api.admin.publishSeasonReport).mockResolvedValue({ season_report: draft({ title: 'Renamed season', published: true }) })
   await act(async () => { renderAdmin(false) })
 
   fireEvent.change(screen.getByLabelText('Title'), { target: { value: 'Renamed season' } })
@@ -65,10 +65,30 @@ it('saves details, blocks publishing with unsaved changes, then publishes after 
   fireEvent.click(screen.getByRole('button', { name: 'Publish' }))
   const dialog = screen.getByRole('alertdialog', { name: 'Publish report' })
   await act(async () => { fireEvent.click(within(dialog).getByRole('button', { name: 'Publish now' })) })
-  expect(api.admin.setSeasonReportPublished).toHaveBeenCalledWith(7, true)
+  expect(api.admin.publishSeasonReport).toHaveBeenCalledWith(7, 4)
   expect(api.getSeasonReportStatus).toHaveBeenCalled()
   expect(screen.getByText('Published')).toBeTruthy()
   expect(screen.getByRole('link', { name: 'Live page' }).getAttribute('href')).toBe('/reports/2031')
+})
+
+it('refuses to publish a version nobody reviewed: shows the message and reloads the latest', async () => {
+  const message = 'This report changed since you loaded it. Review the latest version, then publish.'
+  vi.mocked(api.admin.publishSeasonReport).mockRejectedValue(Object.assign(new Error(message), { status: 409 }))
+  await act(async () => { renderAdmin(false) })
+  vi.mocked(api.admin.getSeasonReport).mockResolvedValue({ season_report: draft({ title: 'Imported season', content_revision: 9 }) })
+
+  fireEvent.click(screen.getByRole('button', { name: 'Publish' }))
+  await act(async () => { fireEvent.click(within(screen.getByRole('alertdialog', { name: 'Publish report' })).getByRole('button', { name: 'Publish now' })) })
+  expect(api.admin.publishSeasonReport).toHaveBeenCalledWith(7, 3)
+  expect(screen.getByRole('alert').textContent).toContain(message)
+  expect(screen.getByText('Draft · not public')).toBeTruthy()
+  expect((screen.getByLabelText('Title') as HTMLInputElement).value).toBe('Imported season')
+
+  vi.mocked(api.admin.publishSeasonReport).mockResolvedValue({ season_report: draft({ title: 'Imported season', published: true }) })
+  fireEvent.click(screen.getByRole('button', { name: 'Publish' }))
+  await act(async () => { fireEvent.click(within(screen.getByRole('alertdialog', { name: 'Publish report' })).getByRole('button', { name: 'Publish now' })) })
+  expect(api.admin.publishSeasonReport).toHaveBeenLastCalledWith(7, 9)
+  expect(screen.getByText('Published')).toBeTruthy()
 })
 
 it('reorders sections and adds a linked tournament to the timeline', async () => {
@@ -94,7 +114,12 @@ it('creates a new draft from the list', async () => {
   expect(screen.getByText(/No season reports yet/)).toBeTruthy()
   fireEvent.click(screen.getByRole('button', { name: 'New season report' }))
   fireEvent.change(screen.getByLabelText('Year'), { target: { value: '2031' } })
+  let finish!: (value: { season_report: SeasonReport }) => void
+  vi.mocked(api.admin.createSeasonReport).mockReturnValue(new Promise(resolve => { finish = resolve }))
   await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Create draft' })) })
+  expect(screen.getByLabelText('Year').matches(':disabled')).toBe(true)
+  expect(screen.getByLabelText('Title').matches(':disabled')).toBe(true)
+  await act(async () => { finish({ season_report: draft() }) })
   expect(api.admin.createSeasonReport).toHaveBeenCalledWith({ year: 2031, title: '2031 season in review' })
   expect(screen.getByRole('heading', { name: '2031 season report' })).toBeTruthy()
 })

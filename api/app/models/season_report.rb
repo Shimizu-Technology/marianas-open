@@ -13,17 +13,24 @@ class SeasonReport < ApplicationRecord
   }.freeze
   PHOTOS_PER_EVENT = 3
   MAX_PHOTOS = 12
+  # What an admin reviews before publishing. Translations and publication state don't count.
+  CONTENT_ATTRIBUTES = %w[year title subtitle summary highlights pdf_public].freeze
+
+  class StaleRevision < StandardError; end
 
   has_many :sections, -> { order(:position, :id) }, class_name: "SeasonReportSection", dependent: :delete_all, inverse_of: :season_report
   has_many :items, -> { order(:position, :id) }, class_name: "SeasonReportItem", dependent: :delete_all, inverse_of: :season_report
-  has_one_attached :cover_image
-  has_one_attached :pdf
+  # Bucket objects are publicly readable by key, so a removed or replaced file is deleted from
+  # storage at once (not by a background job): removing it in admin is how a file is revoked.
+  has_one_attached :cover_image, dependent: :purge
+  has_one_attached :pdf, dependent: :purge
 
   # The PDF has no stored URL: object URLs are unsigned and would outlive unpublishing.
   # It is served only through pdf_download_url, which the controllers check on every request.
   image_url_for :cover_image
 
   before_validation :normalize_highlights
+  after_save :bump_content_revision!, if: -> { saved_changes.keys.intersect?(CONTENT_ATTRIBUTES) }
 
   validates :year, presence: true, uniqueness: true, numericality: { only_integer: true, in: 2000..2100 }
   validates :title, presence: true, length: { maximum: 200 }
@@ -40,8 +47,36 @@ class SeasonReport < ApplicationRecord
   translatable_json_fields({ field: :highlights, sub_fields: [ :label ] })
   translation_context "Annual season report for the Marianas Sports Jiu-Jitsu Federation and the Marianas Open in Guam."
 
-  def publish!
-    update!(published: true, published_at: published_at || Time.current)
+  # Bumped in SQL whenever reviewed content changes: the report's own fields, its files, and its
+  # sections and items (saved, deleted or reordered), so concurrent changes never share a number.
+  def self.bump_content_revision!(id)
+    where(id: id).update_all("content_revision = content_revision + 1")
+  end
+
+  # Runs the block on one REPEATABLE READ, read-only snapshot, so a report and its sections and
+  # items always come from the same moment even while an import is replacing them.
+  def self.consistent_read(&block)
+    transaction(isolation: :repeatable_read) do
+      # Only an outermost transaction can be marked read-only; in tests this block is a savepoint.
+      connection.execute("SET TRANSACTION READ ONLY") if connection.open_transactions == 1
+      yield
+    end
+  end
+
+  def bump_content_revision!
+    self.class.bump_content_revision!(id)
+    self[:content_revision] = self.class.where(id: id).pick(:content_revision)
+    clear_attribute_changes([ "content_revision" ])
+  end
+
+  # With a revision, publishes only if the content still matches what the admin reviewed.
+  # The row lock waits for an import in progress, which holds the same lock.
+  def publish!(revision: nil)
+    with_lock do
+      raise StaleRevision if revision && revision != content_revision
+
+      update!(published: true, published_at: published_at || Time.current)
+    end
   end
 
   def unpublish!
@@ -92,6 +127,7 @@ class SeasonReport < ApplicationRecord
         "pdf_attached" => pdf.attached?,
         "pdf_filename" => pdf.attached? ? pdf.blob.filename.to_s : nil,
         "translation_status" => translation_status,
+        "content_revision" => content_revision,
         "updated_at" => updated_at
       )
     end

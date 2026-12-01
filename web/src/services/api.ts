@@ -973,6 +973,8 @@ export interface SeasonReport extends SeasonReportSummary {
   pdf_attached?: boolean;
   pdf_filename?: string | null;
   translation_status?: TranslationStatus;
+  /** Admin only: changes whenever reviewed content changes. Publishing must send the one shown. */
+  content_revision?: number;
   updated_at?: string;
 }
 
@@ -1643,8 +1645,14 @@ export const api = {
       }, true),
     deleteSeasonReport: (id: number) =>
       fetchApi<void>(`/api/v1/admin/season-reports/${id}`, { method: 'DELETE' }, true),
-    setSeasonReportPublished: (id: number, published: boolean) =>
-      fetchApi<{ season_report: SeasonReport }>(`/api/v1/admin/season-reports/${id}/${published ? 'publish' : 'unpublish'}`, { method: 'POST' }, true),
+    /** Publishing sends the content_revision the admin reviewed; the API answers 409 if it changed since. */
+    publishSeasonReport: (id: number, contentRevision: number) =>
+      fetchApi<{ season_report: SeasonReport }>(`/api/v1/admin/season-reports/${id}/publish`, {
+        method: 'POST',
+        body: JSON.stringify({ content_revision: contentRevision }),
+      }, true),
+    unpublishSeasonReport: (id: number) =>
+      fetchApi<{ season_report: SeasonReport }>(`/api/v1/admin/season-reports/${id}/unpublish`, { method: 'POST' }, true),
     uploadSeasonReportCover: (id: number, file: File) => {
       const formData = new FormData();
       formData.append('image', file);

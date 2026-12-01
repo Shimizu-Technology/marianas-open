@@ -152,4 +152,18 @@ class SeasonReports::ImporterTest < ActiveSupport::TestCase
     assert_match(/Created 2031 season report .*\(unpublished\): 2 sections, 3 timeline items, 1 linked events/, out.string)
     assert_raises(SeasonReports::Importer::Error) { SeasonReports::Importer.cli(StringIO.new("{oops"), out: out) }
   end
+
+  test "highlights that are not a list fail the import and leave the saved ones unchanged" do
+    SeasonReports::Importer.call(@data)
+    [ false, "sample", { "value" => "1" } ].each do |bad|
+      error = assert_raises(SeasonReports::Importer::Error) { SeasonReports::Importer.call(@data.merge("highlights" => bad, "title" => "Changed")) }
+      assert_match(/Highlights must be a list/, error.message)
+    end
+    report = SeasonReport.find_by!(year: 2031)
+    assert_equal "Sample season in review", report.title
+    assert_equal [ { "value" => "9+", "label" => "sample countries" } ], report.highlights
+
+    SeasonReports::Importer.call(@data.merge("highlights" => []))
+    assert_equal [], report.reload.highlights
+  end
 end
