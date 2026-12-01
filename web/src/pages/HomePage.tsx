@@ -416,6 +416,8 @@ function SeasonOverview({ events: publishedEvents, loading }: { events: import('
   const state = selectHomeState(events);
   const event = state.nextEvent;
   const { latest: latestReport } = useSeasonReportStatus();
+  const reportHeading = latestReport ? t('reports.homeTitle', { year: latestReport.year }) : '';
+  const reportTitle = latestReport ? tf(latestReport, 'title') : '';
   const links = getRegistrationLinks(event);
   const registrations = links.hasDirect
     ? [{ href: links.gi, label: t('calendar.registerGi') }, { href: links.nogi, label: t('calendar.registerNogi') }]
@@ -458,8 +460,8 @@ function SeasonOverview({ events: publishedEvents, loading }: { events: import('
                 <FileText size={28} className="shrink-0 text-gold-500" aria-hidden="true" />
                 <span className="min-w-0 flex-1">
                   <span className="block text-xs font-heading font-semibold uppercase tracking-[0.2em] text-gold-400">{t('reports.homeEyebrow')}</span>
-                  <span className="mt-1 block font-heading text-xl font-bold text-text-primary sm:text-2xl">{t('reports.homeTitle', { year: latestReport.year })}</span>
-                  <span className="mt-1 block text-sm text-text-secondary">{tf(latestReport, 'title')}</span>
+                  <span className="mt-1 block font-heading text-xl font-bold text-text-primary sm:text-2xl">{reportHeading}</span>
+                  {reportTitle.trim().toLowerCase() !== reportHeading.trim().toLowerCase() && <span className="mt-1 block text-sm text-text-secondary">{reportTitle}</span>}
                 </span>
                 <ArrowRight size={20} className="shrink-0 text-gold-400 transition-transform group-hover:translate-x-1 motion-reduce:transition-none" aria-hidden="true" />
               </Link>

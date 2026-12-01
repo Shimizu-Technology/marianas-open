@@ -93,7 +93,7 @@ class SeasonReportsApiTest < ActionDispatch::IntegrationTest
     b = response.parsed_body.dig("section", "id")
     assert_equal 1, response.parsed_body.dig("section", "position")
     post "/api/v1/admin/season-reports/#{id}/sections/reorder", headers: auth(@staff), as: :json, params: { ids: [ b, a ] }
-    assert_response :ok
+    assert_response :no_content
     post "/api/v1/admin/season-reports/#{id}/sections/reorder", headers: auth(@staff), as: :json, params: { ids: [ b ] }
     assert_response :bad_request
 

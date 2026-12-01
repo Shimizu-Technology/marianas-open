@@ -274,6 +274,7 @@ function FilesCard({ report, onChange }: { report: SeasonReport; onChange: (repo
   const { readOnly } = useAdminAccess()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const [pdfPublic, setPdfPublic] = useState<boolean | null>(null)
 
   const run = async (action: () => Promise<{ season_report: SeasonReport }>) => {
     setBusy(true)
@@ -328,8 +329,12 @@ function FilesCard({ report, onChange }: { report: SeasonReport; onChange: (repo
               }} />
           </label>
           <label className={`flex items-start gap-3 text-sm ${report.pdf_url ? 'text-text-secondary' : 'text-text-muted'}`}>
-            <input type="checkbox" className="mt-0.5 h-4 w-4 accent-[var(--color-gold)]" checked={report.pdf_public} disabled={readOnly || busy || !report.pdf_url}
-              onChange={e => run(() => api.admin.updateSeasonReport(report.id, { pdf_public: e.target.checked })).catch(() => {})} />
+            <input type="checkbox" className="mt-0.5 h-4 w-4 accent-[var(--color-gold)]" checked={pdfPublic ?? report.pdf_public} disabled={readOnly || busy || !report.pdf_url}
+              onChange={e => {
+                const checked = e.target.checked
+                setPdfPublic(checked)
+                run(() => api.admin.updateSeasonReport(report.id, { pdf_public: checked })).catch(() => {}).finally(() => setPdfPublic(null))
+              }} />
             <span>Show a “Download the full report” button on the public page{!report.pdf_url && ' (upload a PDF first)'}</span>
           </label>
         </div>
