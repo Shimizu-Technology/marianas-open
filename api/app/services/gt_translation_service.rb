@@ -28,12 +28,11 @@ class GtTranslationService
     @api_key.present? && @project_id.present?
   end
 
-  # Translate a hash of { field_name => english_text } into the target locales.
+  # Translate a hash of { field_name => english_text } into all target locales.
   # Returns { "field_name" => { "ja" => "...", "ko" => "...", ... }, ... }
-  # `locales_for` limits a field to some locales ({ field_name => [locales] }); fields it
-  # leaves out get every target locale. A failure raises TranslationError carrying the locales
-  # that already succeeded, so the caller can keep them instead of paying for them again.
-  def translate_fields(fields, context: nil, locales_for: nil)
+  # A failure raises TranslationError carrying the locales that already succeeded, so the
+  # caller can keep them instead of discarding work that was billed.
+  def translate_fields(fields, context: nil)
     raise TranslationError, "GT API not configured" unless configured?
 
     results = {}
@@ -43,7 +42,6 @@ class GtTranslationService
       requests = {}
       fields.each do |field_name, text|
         next if text.blank?
-        next if locales_for&.key?(field_name) && !locales_for[field_name].include?(locale)
         entry = { "source" => text }
         entry["metadata"] = { "context" => context } if context
         requests[field_name] = entry
@@ -93,7 +91,7 @@ class GtTranslationService
     end
 
     JSON.parse(response.body)
-  rescue Net::OpenTimeout, Net::ReadTimeout => e
+  rescue Net::OpenTimeout, Net::ReadTimeout, Net::WriteTimeout => e
     raise TranslationError, "GT API timeout: #{e.message}"
   rescue JSON::ParserError => e
     raise TranslationError, "GT API returned invalid JSON: #{e.message}"

@@ -51,11 +51,9 @@ module Translatable
     service = GtTranslationService.new
     return unless service.configured?
 
-    # After a failure, the retry asks only for the locales still missing (see TranslateRecordJob).
-    missing_only = translation_status == "failed"
     update_column(:translation_status, "pending")
     TranslateRecordJob.perform_later(self.class.name, id, "changed_fields" => nil, "cascade" => true,
-      "source_digests" => translation_source_digests, "missing_only" => missing_only)
+      "source_digests" => translation_source_digests)
   end
 
   def translatable_attribute_names

@@ -247,8 +247,9 @@ event.translation_status  # => "translated" | "pending" | "failed" | "untranslat
 
 **Cost and failures.** The service makes one request per target locale. GT bills each request even when it fails or times out, so:
 - Requests allow 60 seconds (`GT_TIMEOUT_SECONDS`, 15–300). Long text such as season report timeline notes takes 20–35 seconds per locale; the old 15-second limit made those jobs time out after being billed.
-- When a request fails partway through, the job keeps the locales that already succeeded and marks the record `failed`.
-- `retranslate!` on a `failed` record queues the job with `missing_only`, so the retry asks only for the locales still missing. A save that changes a field clears that field's stored translations, so anything still stored matches the current English. `retranslate!` on any other record re-translates every locale, as before. JSON list fields are always translated whole.
+- When a request fails partway through, the job keeps what finished (the locales of text fields translated so far, and any JSON list field translated whole) and marks the record `failed`. A list field that failed partway stays as it was.
+- A retry (`retranslate!`) still re-translates every locale. Skipping stored locales would be cheaper, but records translated before the save-time clearing (#145) can hold translations of older English, so a retry has to refresh them.
+- Out-of-credit errors (HTTP 402) fail fast on the first locale. Keep auto-reload on in GT billing.
 
 ### Translatable Models
 

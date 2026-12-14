@@ -66,13 +66,20 @@ class GtTranslationServiceTest < ActiveSupport::TestCase
     assert_equal({}, error.partial)
   end
 
-  test "locales_for limits each field to the locales it names" do
-    stub_api
-    result = GtTranslationService.new.translate_fields({ "title" => "Sample", "body" => "Text" },
-      locales_for: { "title" => %w[pt], "body" => [] })
+  test "a timeout is billed work lost, so it carries the locales that finished" do
+    requests = @requests
+    HTTParty.define_singleton_method(:post) do |_url, **options|
+      body = JSON.parse(options[:body])
+      requests << body["targetLocale"]
+      raise Net::ReadTimeout if body["targetLocale"] == "ko"
 
-    assert_equal({ "pt" => "pt:Sample" }, result["title"])
-    assert_equal({}, result["body"])
-    assert_equal [ { locale: "pt", fields: [ "title" ], timeout: 60 } ], @requests
+      Response.new(200, body["requests"].transform_values { |entry| { "translation" => "#{body['targetLocale']}:#{entry['source']}" } }.to_json)
+    end
+    error = assert_raises(GtTranslationService::TranslationError) do
+      GtTranslationService.new.translate_fields({ "notes" => "Long notes" })
+    end
+
+    assert_match "timeout", error.message
+    assert_equal({ "notes" => { "ja" => "ja:Long notes" } }, error.partial)
   end
 end
