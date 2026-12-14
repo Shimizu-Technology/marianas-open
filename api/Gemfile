@@ -38,7 +38,9 @@ gem 'aws-sdk-s3', require: false
 
 # CORS
 gem 'rack-cors'
-gem "image_processing", "~> 1.2"
+gem "image_processing", "~> 2.3"
+# image_processing 2.x no longer pulls in its backend; Active Storage variants use libvips.
+gem "ruby-vips", "~> 2.3"
 gem "solid_queue"
 
 # Auth
