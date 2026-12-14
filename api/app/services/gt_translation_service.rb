@@ -3,11 +3,25 @@ class GtTranslationService
   API_VERSION = "2026-03-06.v1".freeze
   TARGET_LOCALES = %w[ja ko zh zh-Hant tl pt].freeze
 
-  class TranslationError < StandardError; end
+  # Long text (a season report's timeline notes) takes 20-35 seconds per locale.
+  # A request that times out is still billed, so the limit has to cover it.
+  DEFAULT_TIMEOUT_SECONDS = 60
+
+  # Raised when a request fails. `partial` holds the locales that were translated, and paid for,
+  # before the failure, in the same { field => { locale => text } } shape as a full result.
+  class TranslationError < StandardError
+    attr_reader :partial
+
+    def initialize(message = nil, partial: {})
+      super(message)
+      @partial = partial
+    end
+  end
 
   def initialize
     @api_key = ENV["GT_API_KEY"]
     @project_id = ENV["GT_PROJECT_ID"]
+    @timeout = ENV.fetch("GT_TIMEOUT_SECONDS", DEFAULT_TIMEOUT_SECONDS).to_i.clamp(15, 300)
   end
 
   def configured?
@@ -16,6 +30,8 @@ class GtTranslationService
 
   # Translate a hash of { field_name => english_text } into all target locales.
   # Returns { "field_name" => { "ja" => "...", "ko" => "...", ... }, ... }
+  # A failure raises TranslationError carrying the locales that already succeeded, so the
+  # caller can keep them instead of discarding work that was billed.
   def translate_fields(fields, context: nil)
     raise TranslationError, "GT API not configured" unless configured?
 
@@ -33,10 +49,13 @@ class GtTranslationService
 
       next if requests.empty?
 
-      response = call_api(requests, locale)
+      begin
+        response = call_api(requests, locale)
+      rescue TranslationError => e
+        raise TranslationError.new(e.message, partial: results.reject { |_, locales| locales.empty? })
+      end
 
-      fields.each_key do |field_name|
-        next if fields[field_name].blank?
+      requests.each_key do |field_name|
         result = response[field_name]
         if result.is_a?(Hash) && result["translation"]
           results[field_name][locale] = result["translation"]
@@ -64,7 +83,7 @@ class GtTranslationService
         sourceLocale: "en",
         metadata: {}
       }.to_json,
-      timeout: 15
+      timeout: @timeout
     )
 
     unless response.success?
@@ -72,7 +91,7 @@ class GtTranslationService
     end
 
     JSON.parse(response.body)
-  rescue Net::OpenTimeout, Net::ReadTimeout => e
+  rescue Net::OpenTimeout, Net::ReadTimeout, Net::WriteTimeout => e
     raise TranslationError, "GT API timeout: #{e.message}"
   rescue JSON::ParserError => e
     raise TranslationError, "GT API returned invalid JSON: #{e.message}"

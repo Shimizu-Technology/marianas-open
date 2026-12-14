@@ -15,7 +15,7 @@ Translation is handled at two distinct layers, each with its own mechanism:
 
 | Layer | Content Type | Managed By | Translated By |
 |-------|-------------|------------|---------------|
-| **Static UI** | Navigation, buttons, headers, labels, page text | Locale JSON files (`web/src/locales/`) | General Translation CLI (build-time) |
+| **Static UI** | Navigation, buttons, headers, labels, page text | Locale JSON files (`web/src/locales/`) | General Translation CLI (run by a developer, output committed) |
 | **Dynamic Content** | Event descriptions, schedules, prize names, hotel info, etc. | Admin panel → Database | Phase 2: Backend translation job (after-save) |
 
 ---
@@ -35,10 +35,10 @@ All text defined in locale JSON files — approximately 560+ keys including:
 ### How It Works
 
 1. Developers write all UI text in English in `web/src/locales/en.json`
-2. At build time, the GT CLI (`npx gt translate`) reads `en.json`
-3. GT's AI translation engine generates accurate translations for all 6 target languages
-4. The translated files (`ja.json`, `ko.json`, `zh.json`, `zh-Hant.json`, `tl.json`, `pt.json`) are written in-place
-5. The Vite build then bundles these files into the app as usual
+2. After changing English strings, the developer runs `cd web && npm run translate` (the GT CLI reads `en.json`)
+3. GT's AI translation engine generates translations for all 6 target languages
+4. The translated files (`ja.json`, `ko.json`, `zh.json`, `zh-Hant.json`, `tl.json`, `pt.json`) are written in place, reviewed and committed with the change. The locale parity test fails if a key is missing from any language.
+5. The Vite build bundles the committed files as they are
 6. At runtime, `react-i18next` loads the appropriate locale file based on user preference
 
 ### Architecture
@@ -136,8 +136,7 @@ GT_PROJECT_ID=prj_xxxxx      # Project ID from generaltranslation.com
    ```
 4. Test locally: `cd web && npm run translate` — this translates all locale files
 5. Verify: check that `ja.json`, `ko.json`, `zh.json`, `zh-Hant.json`, `tl.json`, `pt.json` have been updated
-6. Add the same `GT_API_KEY` and `GT_PROJECT_ID` to Netlify environment variables
-7. Deploy — translations auto-generate on every build
+6. Commit the updated locale files. Netlify builds with `npm run build:no-translate`, so it doesn't need GT keys for the static UI.
 
 ### Translation Context (Metadata)
 
@@ -160,12 +159,13 @@ For ambiguous terms in the Marianas Open context, a companion metadata file
 ### When Translations Run
 
 - **Development**: Translations do NOT run. Developers work with whatever locale files are committed.
-- **Production deploy (Netlify)**: `npx gt translate` runs as the first step of the build. GT detects changed keys in `en.json` and only re-translates those, keeping costs minimal.
+- **When English strings change**: run `npm run translate` and commit the locale files with the change.
+- **Production deploy (Netlify)**: `npm run build:no-translate` (set in `netlify.toml`). Deploys never call GT. Until December 2026 the deploy ran `npx gt translate` first, which spent credits on every build and could ship translations nobody had reviewed. `npm run build` still translates first, for a deliberate local run.
 - **Force retranslation**: Run `npx gt translate --force` to regenerate all translations from scratch.
 
 ### Cost
 
-- **Starter ($5/mo)**: Includes $10 usage credit. Covers ~560 keys across 6 target languages with frequent deploys. GT only re-translates changed keys, keeping costs minimal.
+- **Starter ($5/mo)**: Includes $10 usage credit. The static UI only costs credits when someone runs `npm run translate`. Content translations (below) draw from the same balance; keep auto-reload on so an empty balance doesn't stop them.
 
 ---
 
@@ -244,6 +244,12 @@ event.translation_status  # => "translated" | "pending" | "failed" | "untranslat
 | `Translatable` concern | `api/app/models/concerns/translatable.rb` | `before_save` tracks changes, `after_commit` enqueues job |
 | `TranslateRecordJob` | `api/app/jobs/translate_record_job.rb` | Translates only changed fields, supports cascade option |
 | `ApplicationJob` | `api/app/jobs/application_job.rb` | Base job class with retry policy (3 attempts) |
+
+**Cost and failures.** The service makes one request per target locale. GT bills each request even when it fails or times out, so:
+- Requests allow 60 seconds (`GT_TIMEOUT_SECONDS`, 15–300). Long text such as season report timeline notes takes 20–35 seconds per locale; the old 15-second limit made those jobs time out after being billed.
+- When a request fails partway through, the job keeps what finished (the locales of text fields translated so far, and any JSON list field translated whole) and marks the record `failed`. A list field that failed partway stays as it was.
+- A retry (`retranslate!`) still re-translates every locale. Skipping stored locales would be cheaper, but records translated before the save-time clearing (#145) can hold translations of older English, so a retry has to refresh them.
+- Out-of-credit errors (HTTP 402) fail fast on the first locale. Keep auto-reload on in GT billing.
 
 ### Translatable Models
 

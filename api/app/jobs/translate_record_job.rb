@@ -41,6 +41,7 @@ class TranslateRecordJob < ApplicationJob
         updates[field] = locales
       end
     end
+    text_done = true
 
     json_configs = record.class.respond_to?(:translatable_json_field_names) ? record.class.translatable_json_field_names : []
     json_configs = json_configs.select { |c| fields.include?(c[:field].to_s) }
@@ -81,8 +82,19 @@ class TranslateRecordJob < ApplicationJob
     # A failure only reports on text that is still current; a newer save owns the status otherwise.
     return unless record && digests
 
+    # GT bills every request, so keep what finished before the failure: the locales of text
+    # fields translated so far, and any list field translated whole. A list field that failed
+    # partway is left as it was.
+    kept_text = text_done ? updates : e.partial
     record.with_lock do
-      record.update_column(:translation_status, "failed") if fresh_fields(record, digests).size == digests.size
+      current = fresh_fields(record, digests)
+      if kept_text.present? || list_updates.present?
+        merged = record.translations.deep_dup
+        kept_text.slice(*current).each { |field, locales| merged[field] = (merged[field] || {}).merge(locales) }
+        merged.merge!(list_updates.slice(*current))
+        record.update_column(:translations, merged)
+      end
+      record.update_column(:translation_status, "failed") if current.size == digests.size
     end
   end
 

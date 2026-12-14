@@ -1,6 +1,8 @@
 [build]
   base = "web"
-  command = "npm ci && npm run build"
+  # Locale files are committed and reviewed; the deploy doesn't call General Translation.
+  # Run `npm run translate` and commit the result when English strings change (docs/TRANSLATION_STRATEGY.md).
+  command = "npm ci && npm run build:no-translate"
   publish = "dist"
 
 [[redirects]]

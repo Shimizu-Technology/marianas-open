@@ -257,4 +257,43 @@ class TranslateRecordJobTest < ActiveSupport::TestCase
     assert_equal "B", @report.translations.dig("title", "ja")
     assert_equal "B", @report.reload.translations.dig("title", "ja")
   end
+
+  test "a failure keeps the locales that finished and marks the record failed" do
+    GtTranslationService.define_method(:translate_fields) do |*, **|
+      raise GtTranslationService::TranslationError.new("GT API returned 402",
+        partial: { "title" => { "ja" => "ja:Paid for", "ko" => "ko:Paid for" } })
+    end
+    @report.update!(title: "Paid for")
+    perform_enqueued_jobs
+
+    @report.reload
+    assert_equal "failed", @report.translation_status
+    assert_equal({ "ja" => "ja:Paid for", "ko" => "ko:Paid for" }, @report.translations["title"])
+  end
+
+  test "partial locales are not written over a newer edit" do
+    report = @report
+    GtTranslationService.define_method(:translate_fields) do |*, **|
+      report.class.where(id: report.id).update_all(title: "Edited mid-flight")
+      raise GtTranslationService::TranslationError.new("timeout", partial: { "title" => { "ja" => "ja:Old" } })
+    end
+    @report.update!(title: "Old")
+    perform_enqueued_jobs
+    assert_nil @report.reload.translations["title"]
+  end
+
+  test "finished text locales are kept when a list field fails afterwards" do
+    GtTranslationService.define_method(:translate_fields) do |fields, context: nil|
+      raise GtTranslationService::TranslationError, "GT API returned 402" if fields.keys.first.to_s.match?(/\A\d+\./)
+
+      fields.transform_values { |text| GtTranslationService::TARGET_LOCALES.index_with { |locale| "#{locale}:#{text}" } }
+    end
+    @report.update!(title: "Kept title", highlights: [ { value: "3", label: "changed label" } ])
+    perform_enqueued_jobs
+
+    @report.reload
+    assert_equal "failed", @report.translation_status
+    assert_equal "pt:Kept title", @report.translations.dig("title", "pt")
+    assert_nil @report.translations["highlights"]
+  end
 end
