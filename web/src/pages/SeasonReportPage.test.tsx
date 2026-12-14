@@ -56,7 +56,7 @@ it('renders the hero, highlights, sections, timeline and photo links', async () 
 
   const table = screen.getByRole('table')
   expect(within(table).getAllByRole('columnheader').map(cell => cell.textContent)).toEqual([
-    'reports.columns.date', 'reports.columns.event', 'reports.columns.local', 'reports.columns.visitors',
+    'reports.columns.date', 'reports.columns.event', 'reports.columns.attendance', 'reports.columns.entries',
   ])
   const row = within(table).getAllByRole('row')[1]
   expect(row.textContent).toContain('Mar 8 – Mar 9')

@@ -887,8 +887,8 @@
     "columns": {
       "date": "Data",
       "event": "Evento ou atividade",
-      "local": "Público local",
-      "visitors": "Visitantes e participantes"
+      "attendance": "Público",
+      "entries": "Inscrições na competição"
     },
     "kinds": {
       "tournament": "Torneio",

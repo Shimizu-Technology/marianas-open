@@ -886,8 +886,8 @@
     "columns": {
       "date": "日期",
       "event": "赛事或活动",
-      "local": "本地参与人数",
-      "visitors": "访客和参赛者"
+      "attendance": "参与人数",
+      "entries": "参赛报名人次"
     },
     "kinds": {
       "tournament": "赛事",

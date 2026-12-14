@@ -103,7 +103,7 @@ UNPUBLISH=1 bin/rails "season_reports:import[report.json]"
 | `highlights` | Up to 8 `{ value, label }` pairs. Both parts are required. Only `label` is translated. |
 | `pdf_public` | Optional `true` or `false`. Left unchanged when omitted; `null` stops the import. |
 | `sections[]` | `heading` (required) and `body`. Order follows the list. |
-| `items[]` | `kind`: `tournament`, `activity` or `campaign` (default `tournament` when `event_slug` is set, otherwise `activity`). `name` defaults to the linked event's name when that event is public; it is required for draft events and unknown slugs. Dates are `YYYY-MM-DD`. `date_text` overrides the displayed dates. Attendance values are display strings, up to 40 characters. |
+| `items[]` | `kind`: `tournament`, `activity` or `campaign` (default `tournament` when `event_slug` is set, otherwise `activity`). `name` defaults to the linked event's name when that event is public; it is required for draft events and unknown slugs. Dates are `YYYY-MM-DD`. `date_text` overrides the displayed dates. `local_attendance` (shown as Attendance) and `visitor_attendance` (shown as Competition entries) are display strings, up to 40 characters. |
 
 ### Text formatting
 
@@ -111,7 +111,7 @@ UNPUBLISH=1 bin/rails "season_reports:import[report.json]"
 
 ## Attendance wording
 
-The timeline columns read **Local attendance** and **Visitors and participants**. Under the table: "Attendance figures as reported by MSJJF." followed by "For tournaments held outside Guam, the figures count people at that event, not visitors to Guam."
+The timeline columns read **Attendance** (`local_attendance`) and **Competition entries** (`visitor_attendance`). The field names are from the first version, which split attendance into local and visiting people; MSJJF's reports count attendees and competition entries instead, so only the labels changed. Under the table: "Attendance figures as reported by MSJJF." followed by "For tournaments held outside Guam, the figures count people at that event, not visitors to Guam."
 
 ## Known limitations
 

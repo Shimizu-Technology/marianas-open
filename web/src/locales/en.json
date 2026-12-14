@@ -886,8 +886,8 @@
     "columns": {
       "date": "Date",
       "event": "Event or activity",
-      "local": "Local attendance",
-      "visitors": "Visitors and participants"
+      "attendance": "Attendance",
+      "entries": "Competition entries"
     },
     "kinds": {
       "tournament": "Tournament",
