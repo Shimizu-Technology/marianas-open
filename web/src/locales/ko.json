@@ -886,8 +886,8 @@
     "columns": {
       "date": "날짜",
       "event": "대회 또는 활동",
-      "local": "현지 참석 인원",
-      "visitors": "방문객 및 참가자"
+      "attendance": "참석 인원",
+      "entries": "대회 엔트리 수"
     },
     "kinds": {
       "tournament": "대회",

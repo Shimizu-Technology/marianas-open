@@ -102,7 +102,7 @@ it('reorders sections and adds a linked tournament to the timeline', async () =>
   fireEvent.click(screen.getByRole('button', { name: 'Add timeline item' }))
   fireEvent.change(screen.getByLabelText('Event on this site'), { target: { value: '5' } })
   expect((screen.getByLabelText('Name') as HTMLInputElement).value).toBe('Sample Pro Cup')
-  fireEvent.change(screen.getByLabelText('Local attendance'), { target: { value: '2,000+' } })
+  fireEvent.change(screen.getByLabelText('Attendance'), { target: { value: '2,000+' } })
   await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Save timeline item' })) })
   expect(api.admin.saveSeasonReportItem).toHaveBeenCalledWith(7, expect.objectContaining({ kind: 'tournament', event_id: 5, name: 'Sample Pro Cup', local_attendance: '2,000+' }), undefined)
 })

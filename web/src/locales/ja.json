@@ -886,8 +886,8 @@
     "columns": {
       "date": "日付",
       "event": "大会・活動",
-      "local": "地元の来場者数",
-      "visitors": "来訪者・参加者"
+      "attendance": "来場者数",
+      "entries": "大会エントリー数"
     },
     "kinds": {
       "tournament": "大会",

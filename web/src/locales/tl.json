@@ -886,8 +886,8 @@
     "columns": {
       "date": "Petsa",
       "event": "Event o gawain",
-      "local": "Lokal na dumalo",
-      "visitors": "Mga bisita at kalahok"
+      "attendance": "Dumalo",
+      "entries": "Mga entry sa kompetisyon"
     },
     "kinds": {
       "tournament": "Torneo",

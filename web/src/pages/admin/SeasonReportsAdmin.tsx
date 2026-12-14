@@ -610,8 +610,8 @@ function ItemsCard({ report, locked, reload, onDirtyChange }: {
       <p className="-mt-2 text-xs text-text-muted">If “Date as shown” is empty, the report shows the start and end dates.</p>
       {field('location', form.kind === 'campaign' ? 'Country or audience' : 'Location', { placeholder: 'For example: Nagoya, Japan' })}
       <div className="grid gap-4 sm:grid-cols-2">
-        {field('local_attendance', 'Local attendance', { placeholder: '2,000+' })}
-        {field('visitor_attendance', 'Visitors and participants', { placeholder: '600+' })}
+        {field('local_attendance', 'Attendance', { placeholder: '3,000+' })}
+        {field('visitor_attendance', 'Competition entries', { placeholder: '800+' })}
       </div>
       <div>
         <label htmlFor="item-notes" className={labelClass}>Notes (optional)</label>
@@ -656,7 +656,7 @@ function ItemsCard({ report, locked, reload, onDirtyChange }: {
                       </div>
                       <p className="mt-0.5 text-sm text-text-muted">
                         {[item.date_text || item.start_date, item.location].filter(Boolean).join(' · ') || 'No date or location'}
-                        {' · '}Local {item.local_attendance || '—'} · Visitors {item.visitor_attendance || '—'}
+                        {' · '}Attendance {item.local_attendance || '—'} · Entries {item.visitor_attendance || '—'}
                       </p>
                     </div>
                     <div className="flex shrink-0">

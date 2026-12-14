@@ -86,8 +86,8 @@ function Timeline({ items }: { items: SeasonReportItem[] }) {
           <tr className="border-b border-white/10 text-xs font-heading font-semibold uppercase tracking-wider text-text-muted">
             <th scope="col" className="w-40 py-3 pr-6 font-semibold">{t('reports.columns.date')}</th>
             <th scope="col" className="py-3 pr-6 font-semibold">{t('reports.columns.event')}</th>
-            <th scope="col" className="w-40 py-3 pr-6 text-right font-semibold">{t('reports.columns.local')}</th>
-            <th scope="col" className="w-44 py-3 text-right font-semibold">{t('reports.columns.visitors')}</th>
+            <th scope="col" className="w-40 py-3 pr-6 text-right font-semibold">{t('reports.columns.attendance')}</th>
+            <th scope="col" className="w-44 py-3 text-right font-semibold">{t('reports.columns.entries')}</th>
           </tr>
         </thead>
         <tbody>
@@ -109,11 +109,11 @@ function Timeline({ items }: { items: SeasonReportItem[] }) {
             <ItemDetails item={item} />
             <dl className="mt-4 grid grid-cols-2 gap-px border-t border-white/10 pt-3">
               <div>
-                <dt className="text-[11px] uppercase tracking-wider text-text-muted">{t('reports.columns.local')}</dt>
+                <dt className="text-[11px] uppercase tracking-wider text-text-muted">{t('reports.columns.attendance')}</dt>
                 <dd className="mt-1"><Attendance value={item.local_attendance} /></dd>
               </div>
               <div>
-                <dt className="text-[11px] uppercase tracking-wider text-text-muted">{t('reports.columns.visitors')}</dt>
+                <dt className="text-[11px] uppercase tracking-wider text-text-muted">{t('reports.columns.entries')}</dt>
                 <dd className="mt-1"><Attendance value={item.visitor_attendance} /></dd>
               </div>
             </dl>
