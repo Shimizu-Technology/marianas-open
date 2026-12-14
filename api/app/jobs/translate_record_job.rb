@@ -35,12 +35,18 @@ class TranslateRecordJob < ApplicationJob
     list_updates = {}
 
     text_fields = record.translatable_field_values.select { |k, _| fields.include?(k) }
+    # Retrying a failed record ("missing_only") asks only for the locales it is missing. A save
+    # that changes a field clears that field's stored translations, so whatever is still stored
+    # matches the current English and was already paid for.
+    locales_for = missing_locales(record, text_fields.keys) if options["missing_only"]
+    text_fields = text_fields.reject { |field, _| locales_for&.dig(field)&.empty? }
     if text_fields.any?
-      translations = service.translate_fields(text_fields, context: klass.translation_context)
+      translations = service.translate_fields(text_fields, context: klass.translation_context, locales_for: locales_for)
       translations.each do |field, locales|
         updates[field] = locales
       end
     end
+    text_done = true
 
     json_configs = record.class.respond_to?(:translatable_json_field_names) ? record.class.translatable_json_field_names : []
     json_configs = json_configs.select { |c| fields.include?(c[:field].to_s) }
@@ -81,12 +87,28 @@ class TranslateRecordJob < ApplicationJob
     # A failure only reports on text that is still current; a newer save owns the status otherwise.
     return unless record && digests
 
+    # Keep the text translations that finished before the failure; they were paid for, and a
+    # retry then asks only for the missing locales. List fields are written whole or not at all.
+    kept = text_done ? updates : e.partial
     record.with_lock do
-      record.update_column(:translation_status, "failed") if fresh_fields(record, digests).size == digests.size
+      current = fresh_fields(record, digests)
+      if kept.present?
+        merged = record.translations.deep_dup
+        kept.slice(*current).each { |field, locales| merged[field] = (merged[field] || {}).merge(locales) }
+        record.update_column(:translations, merged)
+      end
+      record.update_column(:translation_status, "failed") if current.size == digests.size
     end
   end
 
   private
+
+  def missing_locales(record, fields)
+    fields.index_with do |field|
+      stored = (record.translations || {})[field] || {}
+      GtTranslationService::TARGET_LOCALES.reject { |locale| stored[locale].present? }
+    end
+  end
 
   def refresh_children(record)
     return unless record.is_a?(Event)

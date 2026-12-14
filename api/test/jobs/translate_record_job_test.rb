@@ -9,11 +9,16 @@ class TranslateRecordJobTest < ActiveSupport::TestCase
     ENV["GT_PROJECT_ID"] = "test-project"
     @translate = GtTranslationService.instance_method(:translate_fields)
     @calls = []
+    @locale_requests = []
     calls = @calls
-    # Fake service: "ja:<text>" for every field and locale, recording what was sent.
-    GtTranslationService.define_method(:translate_fields) do |fields, context: nil|
+    locale_requests = @locale_requests
+    # Fake service: "<locale>:<text>" for every field and requested locale, recording what was sent.
+    GtTranslationService.define_method(:translate_fields) do |fields, context: nil, locales_for: nil|
       calls << fields
-      fields.transform_values { |text| GtTranslationService::TARGET_LOCALES.index_with { |locale| "#{locale}:#{text}" } }
+      locale_requests << locales_for
+      fields.to_h do |field, text|
+        [ field, (locales_for&.dig(field) || GtTranslationService::TARGET_LOCALES).index_with { |locale| "#{locale}:#{text}" } ]
+      end
     end
     @report = SeasonReport.create!(year: 2035, title: "Sample season",
       highlights: [ { value: "1", label: "first sample" }, { value: "2", label: "second sample" } ])
@@ -67,7 +72,7 @@ class TranslateRecordJobTest < ActiveSupport::TestCase
 
   test "an edit saved while the translation is in flight wins" do
     report = @report
-    GtTranslationService.define_method(:translate_fields) do |fields, context: nil|
+    GtTranslationService.define_method(:translate_fields) do |fields, context: nil, **|
       report.class.where(id: report.id).update_all(title: "Edited mid-flight")
       fields.transform_values { |text| { "ja" => "ja:#{text}" } }
     end
@@ -165,7 +170,7 @@ class TranslateRecordJobTest < ActiveSupport::TestCase
 
   test "a field superseded during the API call is skipped and leaves the status pending" do
     report = @report
-    GtTranslationService.define_method(:translate_fields) do |fields, context: nil|
+    GtTranslationService.define_method(:translate_fields) do |fields, context: nil, **|
       report.class.where(id: report.id).update_all(title: "Edited mid-flight", translation_status: "pending")
       fields.transform_values { |text| { "ja" => "ja:#{text}" } }
     end
@@ -256,5 +261,62 @@ class TranslateRecordJobTest < ActiveSupport::TestCase
     end
     assert_equal "B", @report.translations.dig("title", "ja")
     assert_equal "B", @report.reload.translations.dig("title", "ja")
+  end
+
+  test "a failure keeps the locales that finished and marks the record failed" do
+    GtTranslationService.define_method(:translate_fields) do |*, **|
+      raise GtTranslationService::TranslationError.new("GT API returned 402",
+        partial: { "title" => { "ja" => "ja:Paid for", "ko" => "ko:Paid for" } })
+    end
+    @report.update!(title: "Paid for")
+    perform_enqueued_jobs
+
+    @report.reload
+    assert_equal "failed", @report.translation_status
+    assert_equal({ "ja" => "ja:Paid for", "ko" => "ko:Paid for" }, @report.translations["title"])
+  end
+
+  test "partial locales are not written over a newer edit" do
+    report = @report
+    GtTranslationService.define_method(:translate_fields) do |*, **|
+      report.class.where(id: report.id).update_all(title: "Edited mid-flight")
+      raise GtTranslationService::TranslationError.new("timeout", partial: { "title" => { "ja" => "ja:Old" } })
+    end
+    @report.update!(title: "Old")
+    perform_enqueued_jobs
+    assert_nil @report.reload.translations["title"]
+  end
+
+  test "retrying a failed record asks only for the locales it is missing" do
+    @report.update_columns(translation_status: "failed",
+      translations: { "title" => { "ja" => "kept ja", "ko" => "kept ko" } })
+    @report.reload.retranslate!
+    perform_enqueued_jobs
+
+    title_request = @locale_requests.compact.find { |request| request.key?("title") }
+    assert_equal %w[zh zh-Hant tl pt], title_request["title"]
+    @report.reload
+    assert_equal "translated", @report.translation_status
+    assert_equal "kept ja", @report.translations.dig("title", "ja")
+    assert_equal "pt:Sample season", @report.translations.dig("title", "pt")
+  end
+
+  test "a failed record whose locales are all stored becomes translated without a request" do
+    full = GtTranslationService::TARGET_LOCALES.index_with { |locale| "#{locale}:Sample season" }
+    @report.update_columns(translation_status: "failed", translations: { "title" => full })
+    TranslateRecordJob.perform_now("SeasonReport", @report.id, "changed_fields" => [ "title" ],
+      "source_digests" => @report.translation_source_digests([ "title" ]), "missing_only" => true)
+
+    assert_empty @calls
+    assert_equal "translated", @report.reload.translation_status
+  end
+
+  test "re-translating a translated record still refreshes every locale" do
+    @report.update_columns(translation_status: "translated", translations: { "title" => { "ja" => "old ja" } })
+    @report.reload.retranslate!
+    perform_enqueued_jobs
+
+    assert @locale_requests.all?(&:nil?)
+    assert_equal "ja:Sample season", @report.reload.translations.dig("title", "ja")
   end
 end
