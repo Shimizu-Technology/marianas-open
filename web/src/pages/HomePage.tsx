@@ -93,7 +93,7 @@ export default function HomePage() {
   const secondaryEventLabel = currentMainEvent ? t('hero.learnMore') : t('nav.pastEvents');
 
   return (
-    <div className="min-h-screen">
+    <div className="min-h-(--page-min)">
       <SEO
         title="International Brazilian Jiu-Jitsu Championship"
         description={sc('hero_description', "Marianas Open is Guam's premier international Brazilian Jiu-Jitsu championship, featuring qualifier events across Asia-Pacific and a grand championship in Guam.")}
@@ -102,7 +102,7 @@ export default function HomePage() {
         structuredData={[getWebsiteSchema(), getOrganizationSchema()]}
       />
       {/* Hero */}
-      <section className="relative min-h-screen flex items-center justify-center overflow-hidden pt-16 sm:pt-16 pb-8 sm:pb-16">
+      <section className="relative min-h-(--page-min) flex items-center justify-center overflow-hidden pt-16 sm:pt-16 pb-8 sm:pb-16">
         {/* Background image */}
         <div className="absolute inset-0">
           <ImageWithShimmer

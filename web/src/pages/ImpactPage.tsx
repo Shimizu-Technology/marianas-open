@@ -245,7 +245,7 @@ export default function ImpactPage() {
 
   if (loading) {
     return (
-      <div className="min-h-screen flex items-center justify-center">
+      <div className="min-h-(--page-min) flex items-center justify-center">
         <Loader2 className="w-8 h-8 animate-spin text-gold" />
       </div>
     )
@@ -259,7 +259,7 @@ export default function ImpactPage() {
           description="See how the Marianas Open impacts tourism, competition, and the community."
           path="/impact"
         />
-        <div className="min-h-[70vh] flex flex-col items-center justify-center px-4 text-center">
+        <div className="min-h-[calc(var(--page-min)*0.7)] flex flex-col items-center justify-center px-4 text-center">
           <div className="p-4 rounded-2xl bg-gold/5 mb-5">
             <TrendingUp className="w-10 h-10 text-gold/40" />
           </div>
