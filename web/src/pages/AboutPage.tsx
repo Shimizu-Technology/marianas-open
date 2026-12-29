@@ -48,7 +48,7 @@ export default function AboutPage() {
         structuredData={[getOrganizationSchema()]}
       />
       {/* Hero */}
-      <section className="relative h-[calc(var(--page-min)*0.6)] min-h-[400px] flex items-center justify-center overflow-hidden">
+      <section className="relative min-h-[max(400px,var(--page-min)*0.6)] py-20 flex items-center justify-center overflow-hidden">
         <div className="absolute inset-0">
           <ImageWithShimmer
             src={heroImage}
