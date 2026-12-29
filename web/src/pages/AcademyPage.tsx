@@ -47,7 +47,7 @@ export default function AcademyPage() {
 
   return (
     <MotionConfig reducedMotion="user">
-      <div className="min-h-screen bg-dark pt-24 pb-16">
+      <div className="min-h-(--page-min) bg-dark pt-24 pb-16">
         <SEO
           title={academy ? `${academy.name} — Team Profile` : 'Team Profile'}
           description={academy ? `Team profile and athlete roster for ${academy.name} at Marianas Open events.` : 'Academy team profile.'}
