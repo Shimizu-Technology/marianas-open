@@ -1,4 +1,6 @@
 [build]
+  # Only skip production when both revisions are known and frontend inputs match.
+  ignore = '[ "$CONTEXT" = production ] && [ -n "$CACHED_COMMIT_REF" ] && [ -n "$COMMIT_REF" ] && [ "$CACHED_COMMIT_REF" != "$COMMIT_REF" ] && git diff --quiet "$CACHED_COMMIT_REF" "$COMMIT_REF" -- ":(top)web/" ":(top)api/db/seeds.rb" ":(top)netlify.toml" ":(top)package*.json" ":(top).npmrc" ":(top).nvmrc" ":(top).node-version" ":(top)shared/" ":(top)packages/" ":(top)netlify/" ":(top)scripts/"'
   base = "web"
   # Locale files are committed and reviewed; the deploy doesn't call General Translation.
   # Run `npm run translate` and commit the result when English strings change (docs/TRANSLATION_STRATEGY.md).
