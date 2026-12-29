@@ -25,6 +25,12 @@
 :root {
   --page-min: clamp(36rem, 200vw - 7rem, 50rem);
 }
+@media (hover: hover) and (pointer: fine) {
+  :root { --page-min: 100svh; }
+}
+@media (pointer: coarse) and (orientation: landscape) and (max-width: 960px) {
+  :root { --page-min: 24rem; }
+}
 
 html {
   scroll-behavior: smooth;
