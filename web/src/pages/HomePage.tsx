@@ -43,7 +43,7 @@ const ORG_PARTNERS = [
     name: 'Copa de Marianas',
     label: 'International Championship',
     src: '/images/logos/copa-seal-logo.png',
-    url: 'https://asjjf.org/main/eventInfo/1837',
+    url: 'https://marianasopen.com/events/copa-de-marianas-2027',
     heightClass: 'h-24 sm:h-28',
   },
   {
