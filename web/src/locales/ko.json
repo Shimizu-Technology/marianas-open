@@ -167,6 +167,7 @@
     "galleryVenue": "대회장",
     "galleryPodium": "포디움 시상식",
     "registrationComingSoon": "등록 예정",
+    "registrationOpensOn": "등록 시작일: {{date}}",
     "officialPoster": "공식 포스터",
     "date": "일정 추후 발표",
     "buySpectatorTickets": "관람 티켓 구매",

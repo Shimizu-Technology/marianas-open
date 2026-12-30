@@ -167,6 +167,7 @@
     "galleryVenue": "比赛场馆",
     "galleryPodium": "颁奖典礼",
     "registrationComingSoon": "报名即将开放",
+    "registrationOpensOn": "报名将于{{date}}开放",
     "officialPoster": "官方海报",
     "date": "日期待公布",
     "buySpectatorTickets": "购买观赛门票",

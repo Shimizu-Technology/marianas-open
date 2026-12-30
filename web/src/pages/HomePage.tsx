@@ -6,6 +6,7 @@ import { ArrowRight, Star, Calendar, Trophy, Users, Globe, ExternalLink, Handsha
 import ScrollReveal from '../components/ScrollReveal';
 import ImageWithShimmer from '../components/ImageWithShimmer';
 import JourneySection from '../components/JourneySection';
+import RegistrationNotice from '../components/RegistrationNotice';
 import SEO from '../components/SEO';
 import { useEvents } from '../hooks/useApi';
 import { useSiteContent } from '../hooks/useSiteContent';
@@ -43,7 +44,7 @@ const ORG_PARTNERS = [
     name: 'Copa de Marianas',
     label: 'International Championship',
     src: '/images/logos/copa-seal-logo.png',
-    url: 'https://asjjf.org/main/eventInfo/1837',
+    url: 'https://marianasopen.com/events/copa-de-marianas-2027',
     heightClass: 'h-24 sm:h-28',
   },
   {
@@ -88,7 +89,9 @@ export default function HomePage() {
   const showHeroSkeleton = siteContentLoading && !hasCachedContent && !siteContent;
   const currentMainEvent = getCurrentMainEvent(events);
   const primaryEventPath = currentMainEvent ? '/event' : '/calendar';
-  const primaryEventLabel = currentMainEvent ? t('hero.cta') : t('hero.learnMore');
+  // The main event's own page is one tap away, but only call it registering once ASJJF takes entries.
+  const mainEventIsOpen = getRegistrationLinks(currentMainEvent).hasAny;
+  const primaryEventLabel = mainEventIsOpen ? t('hero.cta') : currentMainEvent ? t('calendar.details') : t('hero.learnMore');
   const secondaryEventPath = currentMainEvent ? '/calendar' : '/events/past';
   const secondaryEventLabel = currentMainEvent ? t('hero.learnMore') : t('nav.pastEvents');
 
@@ -260,7 +263,7 @@ export default function HomePage() {
                     to={primaryEventPath}
                     className="inline-flex items-center gap-2 text-gold-500 font-heading font-semibold text-sm uppercase tracking-wider hover:text-gold-400 transition-colors"
                   >
-                    {currentMainEvent ? t('home.registerNow') : t('hero.learnMore')}
+                    {mainEventIsOpen ? t('home.registerNow') : currentMainEvent ? t('calendar.details') : t('hero.learnMore')}
                     <ArrowRight size={16} />
                   </Link>
                 </div>
@@ -453,6 +456,7 @@ function SeasonOverview({ events: publishedEvents, loading }: { events: import('
               </div>
               <div className="flex flex-col gap-3 sm:flex-row lg:max-w-sm lg:flex-col">
                 {registrations.filter(link => link.href).map(link => <a key={link.href} href={link.href} target="_blank" rel="noopener noreferrer" className={`${buttonClass} bg-gold-500 text-navy-900 hover:bg-gold-400`}>{link.label}<ExternalLink size={14} /></a>)}
+                <RegistrationNotice event={event} className="min-h-11 text-base" />
                 <Link to={`/events/${event.slug}`} className={buttonClass}>{t('calendar.details')}<ArrowRight size={14} /></Link>
               </div>
             </div>

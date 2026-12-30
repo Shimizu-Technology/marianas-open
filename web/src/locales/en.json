@@ -168,6 +168,7 @@
     "galleryVenue": "Competition venue",
     "galleryPodium": "Podium ceremony",
     "registrationComingSoon": "Registration Coming Soon",
+    "registrationOpensOn": "Registration opens {{date}}",
     "officialPoster": "Official Poster",
     "buySpectatorTickets": "Buy Spectator Tickets",
     "registerToCompete": "Register to Compete",

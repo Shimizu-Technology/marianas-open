@@ -167,6 +167,7 @@
     "galleryVenue": "Lugar ng Kumpetisyon",
     "galleryPodium": "Seremonya sa podium",
     "registrationComingSoon": "Malapit Nang Magbukas ang Rehistrasyon",
+    "registrationOpensOn": "Magbubukas ang rehistrasyon sa {{date}}",
     "officialPoster": "Opisyal na Poster",
     "date": "Ia-announce pa ang petsa",
     "buySpectatorTickets": "Bumili ng tiket para manood",

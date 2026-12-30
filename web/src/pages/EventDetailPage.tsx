@@ -11,13 +11,14 @@ import ImageWithShimmer from '../components/ImageWithShimmer';
 import QRShare from '../components/QRShare';
 import LoadingSpinner from '../components/LoadingSpinner';
 import EventResultsSection from '../components/EventResultsSection';
+import RegistrationNotice from '../components/RegistrationNotice';
 import SEO from '../components/SEO';
 import NotFoundPage from './NotFoundPage';
 import { useEvents } from '../hooks/useApi';
 import { getEventHeroImage, isBrowserPreviewableImage, resolveMediaUrl, getSponsorLogo, normalizeExternalUrl } from '../utils/images';
 import { useTranslatedField } from '../hooks/useTranslatedField';
 import { useSiteImages, getImageUrl } from '../hooks/useSiteImages';
-import { getRegistrationLinks } from '../utils/registrationLinks';
+import { getRegistrationLinks, isRegistrationOpen } from '../utils/registrationLinks';
 import { eventPhase, formatVenueAddress, getCurrentMainEvent, getOfficialResultsLinks, hasEventResults } from '../utils/events';
 import { getPublicImageLabel, isGeneratedImageName } from '../utils/gallery';
 import { getDateLocale } from '../utils/dateLocale';
@@ -694,7 +695,7 @@ export default function EventDetailPage() {
                     <ExternalLink size={14} />
                   </a>
                 )}
-                {registrationLinks.hasDirect ? (
+                {canShowRegistrationActions && (registrationLinks.hasDirect ? (
                   <>
                     {registrationLinks.gi && (
                       <a
@@ -729,9 +730,10 @@ export default function EventDetailPage() {
                     {t('event.registerToCompete', 'Register to Compete')}
                     <ExternalLink size={14} />
                   </a>
-                )}
+                ))}
               </div>
             )}
+            <RegistrationNotice event={mainEvent} className="mt-8 text-lg" />
             {mainEvent && galleryImagesCount > 0 && (
               <Link
                 to={`/events/${mainEvent.slug}/gallery`}
@@ -1357,7 +1359,7 @@ export default function EventDetailPage() {
                           <div className="space-y-2">
                             <h4 className="font-heading font-bold text-sm uppercase tracking-wider">{s.title}</h4>
                             <p className="text-text-secondary text-sm leading-relaxed">{s.desc}</p>
-                            {s.url && (
+                            {s.url && isRegistrationOpen(mainEvent) && (
                               <a
                                 href={s.url}
                                 target="_blank"

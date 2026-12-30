@@ -7,6 +7,7 @@ import ScrollReveal from '../components/ScrollReveal';
 import SocialShare from '../components/SocialShare';
 import QRShare from '../components/QRShare';
 import LoadingSpinner from '../components/LoadingSpinner';
+import RegistrationNotice from '../components/RegistrationNotice';
 import SEO from '../components/SEO';
 import { useEvents, useOrganization } from '../hooks/useApi';
 import type { Event } from '../services/api';
@@ -283,6 +284,7 @@ export default function CalendarPage() {
                           <MapPin size={10} className="text-gold-500 shrink-0" />
                           {event.venue_name || `${event.city}, ${event.country}`}
                         </p>
+                        <RegistrationNotice event={event} className="mt-2 min-h-11 text-xs" />
                         {registrationLinks.hasAny && !isPastPoster && (
                           <div className="mt-2 flex flex-wrap gap-2">
                             {registrationLinks.hasDirect ? (
@@ -411,6 +413,7 @@ function EventCard({ event, formatDate, t, isPast }: {
 
       {!isPast && !isCancelled && (
         <div className="flex flex-col gap-2">
+          <RegistrationNotice event={event} className="min-h-11 text-sm" />
           {registrationLinks.hasAny && (
             registrationLinks.hasDirect ? (
               <>

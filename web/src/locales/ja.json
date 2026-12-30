@@ -167,6 +167,7 @@
     "galleryVenue": "大会会場",
     "galleryPodium": "表彰式",
     "registrationComingSoon": "登録開始予定",
+    "registrationOpensOn": "登録開始日：{{date}}",
     "officialPoster": "公式ポスター",
     "date": "日程は後日発表",
     "buySpectatorTickets": "観戦チケットを購入",
