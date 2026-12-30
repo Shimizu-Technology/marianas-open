@@ -6,27 +6,27 @@ import { getSponsorLogo, resolveMediaUrl, normalizeExternalUrl } from "../utils/
 import { sponsorVideo } from "../utils/sponsorVideo";
 import { useTranslatedField } from "../hooks/useTranslatedField";
 
-export function SponsorLogo({ sponsor, dark = true }: { sponsor: Sponsor; dark?: boolean }) {
+export function SponsorLogo({ sponsor, dark = true, className = "h-24 w-36 sm:w-40 rounded-md p-4" }: { sponsor: Sponsor; dark?: boolean; className?: string }) {
   const [failed, setFailed] = useState<string | null>(null);
   const legacy = !sponsor.logo_url ? getSponsorLogo(sponsor.name) : null;
   const darkLogo = dark
     ? resolveMediaUrl(sponsor.logo_dark_url) || (legacy?.includes("-white.") ? legacy : null)
     : null;
   const logo = darkLogo || getSponsorLogo(sponsor.name, sponsor.logo_url);
+  // A white-only logo needs a dark plate wherever it is shown.
+  const plate = darkLogo ? "bg-ink" : legacy?.includes("-white.") ? "rounded bg-ink p-3" : "bg-white text-ink";
   return (
-    <div
-      className={`flex h-24 w-36 max-w-full sm:w-40 items-center justify-center rounded-md p-4 ${darkLogo ? "bg-navy-900" : "bg-white text-navy-900"}`}
-    >
+    <div className={`flex max-w-full items-center justify-center ${className} ${plate}`}>
       {logo && failed !== logo ? (
-        <img src={logo} alt={sponsor.name} onError={() => setFailed(logo)} className="h-full w-full object-contain" />
+        <img src={logo} alt={sponsor.name} loading="lazy" onError={() => setFailed(logo)} className="h-full w-full object-contain" />
       ) : (
-        <span className="break-words text-center text-sm font-bold">{sponsor.name}</span>
+        <span className="break-words text-center font-bold">{sponsor.name}</span>
       )}
     </div>
   );
 }
 
-function PlacementCard({ placement }: { placement: SponsorPlacement }) {
+function PlacementCard({ placement, size = "official" }: { placement: SponsorPlacement; size?: "presenting" | "secondary" | "official" }) {
   const { t } = useTranslation();
   const { tf } = useTranslatedField();
   const dialog = useRef<HTMLDialogElement>(null);
@@ -34,6 +34,7 @@ function PlacementCard({ placement }: { placement: SponsorPlacement }) {
   const [playing, setPlaying] = useState(false);
   const video = sponsorVideo(placement.video_url);
   const sponsor = placement.sponsor;
+  const presenting = size === "presenting";
   useEffect(() => {
     if (playing) dialog.current?.showModal();
     else dialog.current?.close();
@@ -44,15 +45,15 @@ function PlacementCard({ placement }: { placement: SponsorPlacement }) {
     setPlaying(false);
     trigger.current?.focus();
   };
-  const logo = <SponsorLogo sponsor={sponsor} />;
+  const logo = <SponsorLogo sponsor={sponsor} dark={presenting} className={presenting ? "h-28 w-56 lg:h-36 lg:w-72" : size === "secondary" ? "h-24 [&>img]:w-auto [&>img]:max-w-44" : "h-16 w-full max-w-36 lg:h-20"} />;
   return (
-    <article className="flex max-w-full flex-col items-center gap-3 p-3 text-center">
+    <article className={presenting ? "on-ink flex flex-col gap-x-14 gap-y-5 rounded px-6 py-9 sm:flex-row sm:flex-wrap sm:items-center lg:flex-nowrap lg:px-14" : "flex w-full max-w-full flex-col items-center gap-3 text-center"}>
       {href ? (
         <a
           href={href}
           target="_blank"
           rel="noopener noreferrer sponsored"
-          className="rounded-md focus-visible:outline-2 focus-visible:outline-gold-400"
+          className="flex min-h-11 max-w-full shrink-0 justify-center"
         >
           {logo}
         </a>
@@ -60,17 +61,17 @@ function PlacementCard({ placement }: { placement: SponsorPlacement }) {
         logo
       )}
       {placement.headline && (
-        <h3 className="max-w-xs break-words font-heading font-bold">{tf(placement, "headline")}</h3>
+        <h3 className="max-w-xs break-words font-bold">{tf(placement, "headline")}</h3>
       )}
       {placement.blurb && (
-        <p className="max-w-sm whitespace-pre-line break-words text-sm text-text-secondary">{tf(placement, "blurb")}</p>
+        <p className={`break-words whitespace-pre-line ${presenting ? "max-w-xl text-lg text-mist" : "max-w-sm text-slate"}`}>{tf(placement, "blurb")}</p>
       )}
       {href && placement.placement_type === "featured_bar" && (
         <a
           href={href}
           target="_blank"
           rel="noopener noreferrer sponsored"
-          className="p-2 text-sm text-gold-400 underline underline-offset-4"
+          className="textlink"
         >
           {t("sponsorPlacements.learnMore")}
         </a>
@@ -80,7 +81,7 @@ function PlacementCard({ placement }: { placement: SponsorPlacement }) {
           type="button"
           ref={trigger}
           onClick={() => setPlaying(true)}
-          className="relative flex min-h-24 w-36 items-center sm:w-40 justify-center overflow-hidden rounded-md border border-white/20 bg-navy-900 p-3 text-sm text-white"
+          className="relative flex min-h-24 w-36 items-center sm:w-40 justify-center overflow-hidden rounded bg-ink p-3 text-white"
           aria-label={t("sponsorPlacements.watchVideo", { name: sponsor.name })}
         >
           {video.thumbnail && (
@@ -100,7 +101,7 @@ function PlacementCard({ placement }: { placement: SponsorPlacement }) {
           if (e.target === e.currentTarget) close();
         }}
         aria-label={t("sponsorPlacements.watchVideo", { name: sponsor.name })}
-        className="m-auto w-[min(90vw,960px)] max-w-none border border-white/20 bg-navy-900 p-4 text-white backdrop:bg-black/80"
+        className="m-auto w-[min(90vw,960px)] max-w-none rounded bg-ink p-4 text-white backdrop:bg-ink/85"
       >
         <button
           type="button"
@@ -129,13 +130,13 @@ export function FeaturedSponsorBar({ placements }: { placements: SponsorPlacemen
   const items = placements.filter((p) => p.placement_type === "featured_bar");
   if (!items.length) return null;
   return (
-    <section aria-label={t("sponsorPlacements.featured")} className="border-y border-gold-500/20 bg-surface px-4 py-8">
-      <h2 className="mb-4 text-center font-heading text-sm font-semibold uppercase tracking-widest text-gold-400">
+    <section aria-label={t("sponsorPlacements.featured")} className="on-tape py-10">
+      <h2 className="mb-6 text-center text-lg font-bold">
         {t("sponsorPlacements.featured")}
       </h2>
-      <div className="mx-auto flex max-w-7xl flex-wrap justify-center gap-5">
+      <div className="wrap flex flex-wrap justify-center gap-x-10 gap-y-6 [&>article]:w-auto">
         {items.map((p, i) => (
-          <PlacementCard key={p.id ?? i} placement={p} />
+          <PlacementCard key={p.id ?? i} placement={p} size="secondary" />
         ))}
       </div>
     </section>
@@ -145,7 +146,7 @@ export function FeaturedSponsorBar({ placements }: { placements: SponsorPlacemen
 export function SponsorTiers({ placements, event = false }: { placements: SponsorPlacement[]; event?: boolean }) {
   const { t } = useTranslation();
   return (
-    <div className="space-y-10">
+    <div className="space-y-12">
       {(["presenting", "secondary", "official"] as const).map((tier) => {
         const items = placements.filter((p) =>
           event ? p.placement_type === "event" && p.display_tier === tier : p.placement_type === tier
@@ -153,12 +154,12 @@ export function SponsorTiers({ placements, event = false }: { placements: Sponso
         if (!items.length) return null;
         return (
           <section key={tier} aria-label={t(`sponsorPlacements.${tier}`)}>
-            <h2 className="mb-5 text-center font-heading text-xs font-semibold uppercase tracking-widest text-gold-400">
+            <h3 className="mb-5 text-lg font-bold">
               {t(`sponsorPlacements.${tier}`)}
-            </h2>
-            <div className="flex flex-wrap justify-center gap-3">
+            </h3>
+            <div className={tier === "presenting" ? "grid gap-3" : tier === "secondary" ? "flex flex-wrap items-center gap-x-12 gap-y-6 [&>article]:w-auto" : "grid grid-cols-3 items-center gap-x-6 gap-y-7 sm:grid-cols-4 lg:grid-cols-6 lg:gap-x-12 lg:gap-y-10"}>
               {items.map((p, i) => (
-                <PlacementCard key={p.id ?? i} placement={p} />
+                <PlacementCard key={p.id ?? i} placement={p} size={tier} />
               ))}
             </div>
           </section>
@@ -171,9 +172,9 @@ export function SponsorTiers({ placements, event = false }: { placements: Sponso
 export function SponsorPlacementsError({ retry }: { retry: () => void }) {
   const { t } = useTranslation();
   return (
-    <div role="alert" className="mx-auto max-w-7xl space-y-3 px-4 py-6 text-center">
+    <div role="alert" className="mb-8 space-y-3">
       <p>{t("sponsorPlacements.loadError")}</p>
-      <button type="button" onClick={retry} className="min-h-11 rounded border border-white/20 px-4 py-2 focus-visible:outline-2 focus-visible:outline-gold-400">
+      <button type="button" onClick={retry} className="btn btn-ink">
         {t("eventDetail.retry")}
       </button>
     </div>

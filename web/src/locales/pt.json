@@ -907,5 +907,19 @@
     "allReports": "Todos os relatórios da temporada",
     "homeEyebrow": "Retrospectiva da temporada",
     "homeTitle": "Retrospectiva da temporada {{year}}"
+  },
+  "site": {
+    "heroAlt": "Atleta faixa-preta grita de braços abertos depois de uma luta no Guam Marianas Open 2026.",
+    "flagsAlt": "Atleta carrega a bandeira do Brasil entre bandeiras de vários países no Guam Marianas Open 2026.",
+    "placings": "Lugares no pódio",
+    "goldsByBelt": "Medalhas de ouro por faixa",
+    "feeNow": "Taxa atual",
+    "feeEnded": "Encerrado",
+    "loadProblem": "Não foi possível carregar esta página. Tente novamente.",
+    "athleteTotal": "{{formatted}} atletas nos resultados dos torneios",
+    "eventCount_one": "{{count}} evento",
+    "eventCount_many": "{{count}} eventos",
+    "eventCount_other": "{{count}} eventos",
+    "registrationClosed": "Inscrições encerradas"
   }
 }

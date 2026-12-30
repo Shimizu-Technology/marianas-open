@@ -1,5 +1,5 @@
 import { BrowserRouter, Routes, Route, useLocation } from 'react-router-dom';
-import { lazy, Suspense, useEffect, useRef, useState, useCallback } from 'react';
+import { lazy, Suspense, useEffect } from 'react';
 import Header from './components/Header';
 import Footer from './components/Footer';
 import LiveStreamBanner from './components/LiveStreamBanner';
@@ -52,34 +52,13 @@ const EventResultsAdmin = lazy(() => import('./pages/admin/EventResultsAdmin'));
 const AsjjfSyncAdmin = lazy(() => import('./pages/admin/AsjjfSyncAdmin'));
 const PhotosAdmin = lazy(() => import('./pages/admin/PhotosAdmin'));
 
-function BannerLayout({ children }: { children: React.ReactNode }) {
-  const bannerRef = useRef<HTMLDivElement>(null);
-  const [bannerHeight, setBannerHeight] = useState(0);
-
-  const measure = useCallback(() => {
-    if (bannerRef.current) {
-      setBannerHeight(bannerRef.current.offsetHeight);
-    }
-  }, []);
-
-  useEffect(() => {
-    measure();
-    const observer = new MutationObserver(measure);
-    if (bannerRef.current) {
-      observer.observe(bannerRef.current, { childList: true, subtree: true, attributes: true });
-    }
-    window.addEventListener('resize', measure);
-    return () => { observer.disconnect(); window.removeEventListener('resize', measure); };
-  }, [measure]);
-
+/** Public pages share one look. Banners sit in the page flow, so they never cover or shift what is being read. */
+function PublicLayout({ children }: { children: React.ReactNode }) {
   return (
-    <div className="min-h-svh bg-navy-900 text-text-primary">
+    <div className="site">
       <Header />
-      <div ref={bannerRef} className="fixed top-16 left-0 right-0 z-40 flex flex-col">
-        <LiveStreamBanner />
-        <AnnouncementBar />
-      </div>
-      {bannerHeight > 0 && <div style={{ height: bannerHeight }} />}
+      <LiveStreamBanner />
+      <AnnouncementBar />
       {children}
     </div>
   );
@@ -96,7 +75,7 @@ function ScrollToTop() {
 function PublicRoutes() {
   const { pathname } = useLocation();
   return (
-    <Suspense fallback={<LoadingSpinner />}>
+    <Suspense fallback={<div className="min-h-[60rem]" />}>
       <Routes key={pathname}>
         <Route path="/" element={<HomePage />} />
         <Route path="/event" element={<EventDetailPage />} />
@@ -138,7 +117,7 @@ export default function App() {
                 <ProtectedRoute requiredRole="viewer">
                   <OrganizationProvider>
                     <EventsProvider>
-                      <div className="ph-no-capture min-h-svh bg-navy-900 text-text-primary">
+                      <div className="site ph-no-capture">
                         <Header />
                         <main><SeasonReportPreview /></main>
                         <Footer />
@@ -204,12 +183,12 @@ export default function App() {
           element={
             <OrganizationProvider>
               <EventsProvider>
-                <BannerLayout>
+                <PublicLayout>
                   <main>
                     <PublicRoutes />
                   </main>
                   <Footer />
-                </BannerLayout>
+                </PublicLayout>
               </EventsProvider>
             </OrganizationProvider>
           }

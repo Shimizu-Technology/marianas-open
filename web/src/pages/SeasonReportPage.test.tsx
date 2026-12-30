@@ -8,7 +8,7 @@ import { api, ApiError, type SeasonReport } from '../services/api'
 const language = { current: 'en' }
 vi.mock('../services/api', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../services/api')>()),
-  api: { getSeasonReport: vi.fn(), seasonReportPdfUrl: (year: number) => `http://localhost:3000/api/v1/season-reports/${year}/pdf` },
+  api: { getSiteContents: vi.fn(async () => ({})), getSeasonReport: vi.fn(), seasonReportPdfUrl: (year: number) => `http://localhost:3000/api/v1/season-reports/${year}/pdf` },
 }))
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({
@@ -16,7 +16,6 @@ vi.mock('react-i18next', () => ({
     i18n: { language: language.current },
   }),
 }))
-vi.mock('../components/ScrollReveal', () => ({ default: ({ children }: { children: React.ReactNode }) => <>{children}</> }))
 vi.mock('../components/ImageWithShimmer', () => ({ default: ({ src, alt, className }: { src: string; alt: string; className?: string }) => <img src={src} alt={alt} className={className} /> }))
 
 function sampleReport(overrides: Partial<SeasonReport> = {}): SeasonReport {

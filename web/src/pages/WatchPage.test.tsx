@@ -12,7 +12,6 @@ import type { Video } from '../services/api';
 vi.mock('../components/SEO', () => ({ default: () => null }));
 vi.mock('../components/SocialShare', () => ({ default: () => null }));
 vi.mock('../components/QRShare', () => ({ default: () => null }));
-vi.mock('../components/ScrollReveal', () => ({ default: ({ children }: { children: React.ReactNode }) => <>{children}</> }));
 vi.mock('../hooks/useApi', () => ({ useEvents: () => ({ events: [{ name: 'No videos 2027' }] }) }));
 vi.mock('../services/api', () => ({ api: { getVideos: vi.fn(), getSiteContents: vi.fn().mockResolvedValue({}) } }));
 const i18n = createInstance();

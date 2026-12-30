@@ -6,7 +6,7 @@ export const DEFAULT_DESCRIPTION =
   "Guam's premier international Brazilian Jiu-Jitsu championship featuring qualifier events across Asia-Pacific and the Marianas Open grand championship.";
 export const DEFAULT_KEYWORDS =
   'Marianas Open, BJJ Guam, Brazilian Jiu-Jitsu tournament, Guam BJJ, ASJJF, jiu-jitsu competition, grappling event, Guam sports';
-export const THEME_COLOR = '#07111f';
+export const THEME_COLOR = '#0b1233';
 
 export const SOCIAL_LINKS = [
   'https://instagram.com/themarianasopen',

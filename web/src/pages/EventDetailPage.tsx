@@ -1,15 +1,16 @@
 import { SponsorTiers, SponsorPlacementsError } from '../components/SponsorPlacements';
 import { useSponsorPlacements } from '../hooks/useSponsorPlacements';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 import { Link, Navigate, useLocation, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { motion, useReducedMotion } from 'framer-motion';
-import { Star, MapPin, Calendar, Trophy, Plane, Hotel, FileCheck, ExternalLink, Clock, Users, Share2, Mail, Phone, Image as ImageIcon, Ticket, Store, Check, Copy } from 'lucide-react';
-import ScrollReveal from '../components/ScrollReveal';
+import { ArrowRight, ArrowUpRight, Check, Copy, Mail, Phone } from 'lucide-react';
 import SocialShare from '../components/SocialShare';
-import ImageWithShimmer from '../components/ImageWithShimmer';
 import QRShare from '../components/QRShare';
-import LoadingSpinner from '../components/LoadingSpinner';
+import FeeTable from '../components/site/FeeTable';
+import MatDay from '../components/site/MatDay';
+import { MAT_SEAMS, matLabel } from '../components/site/matShapes';
+import { PhaseLabel, PhotoOpening, RegisterButtons, SectionTitle, Stars, Unbroken, fitWords } from '../components/site/ui';
 import EventResultsSection from '../components/EventResultsSection';
 import SEO from '../components/SEO';
 import NotFoundPage from './NotFoundPage';
@@ -17,31 +18,12 @@ import { useEvents } from '../hooks/useApi';
 import { getEventHeroImage, isBrowserPreviewableImage, resolveMediaUrl, getSponsorLogo, normalizeExternalUrl } from '../utils/images';
 import { useTranslatedField } from '../hooks/useTranslatedField';
 import { useSiteImages, getImageUrl } from '../hooks/useSiteImages';
-import { getRegistrationLinks } from '../utils/registrationLinks';
 import { eventPhase, formatVenueAddress, getCurrentMainEvent, getOfficialResultsLinks, hasEventResults } from '../utils/events';
 import { getPublicImageLabel, isGeneratedImageName } from '../utils/gallery';
 import { getDateLocale } from '../utils/dateLocale';
 import { useResultCounts } from '../hooks/useResultCounts';
 import { usePostHog } from '../providers/PostHogProvider';
-import type { EventTicketOption, EventTravelItem } from '../services/api';
-
-function ShareButton({ platform, onClick }: { platform: string; onClick: () => void }) {
-  const colors: Record<string, string> = {
-    Facebook: 'hover:bg-[#1877F2]/20 hover:border-[#1877F2]/40 hover:text-[#1877F2]',
-    Twitter: 'hover:bg-white/10 hover:border-white/20 hover:text-white',
-    LINE: 'hover:bg-[#00B900]/20 hover:border-[#00B900]/40 hover:text-[#00B900]',
-    KakaoTalk: 'hover:bg-[#FEE500]/20 hover:border-[#FEE500]/40 hover:text-[#FEE500]',
-  };
-
-  return (
-    <button
-      onClick={onClick}
-      className={`px-5 py-2.5 border border-white/10 text-text-secondary text-sm font-heading font-semibold uppercase tracking-wider transition-all duration-300 ${colors[platform] || ''}`}
-    >
-      {platform}
-    </button>
-  );
-}
+import type { EventAccommodation, EventTicketOption, EventTravelItem } from '../services/api';
 
 const EVENT_POSTER_MAP: Record<string, { src: string; label: string }> = {
   'copa-de-marianas-2026': {
@@ -129,96 +111,82 @@ function TravelItemCard({
     }
   };
 
+  const more = href && (
+    <a href={href} target="_blank" rel="noopener noreferrer" onClick={() => onLinkClicked(item, href)} className="textlink mt-2">
+      {item.link_label || t('event.learnMoreLink', 'Learn more')}<ArrowUpRight size={17} aria-hidden="true" />
+    </a>
+  );
+
   if (isOffer) {
     return (
-      <div className="relative h-full overflow-hidden border border-gold-500/30 bg-gradient-to-br from-gold-500/[0.12] via-navy-900 to-navy-900 p-6 sm:p-8">
-        <div className="absolute -right-16 -top-20 h-48 w-48 rounded-full bg-gold-500/10 blur-3xl" aria-hidden="true" />
-        <div className="relative">
-          <div className="mb-5 flex items-center gap-3">
-            <div className="flex h-11 w-11 items-center justify-center border border-gold-500/30 bg-gold-500/10 text-gold-400">
-              <Plane size={22} aria-hidden="true" />
-            </div>
-            <div>
-              <div className="text-[11px] font-heading font-semibold uppercase tracking-[0.22em] text-gold-400">
-                {t('event.travelOffer', 'Travel offer')}
-              </div>
-              <h3 className="font-heading text-xl font-bold text-text-primary">{item.title}</h3>
-            </div>
-          </div>
-
-          {item.description && (
-            <p className="max-w-2xl text-sm leading-relaxed text-text-secondary sm:text-base">{item.description}</p>
-          )}
-
-          <div className="mt-6 flex flex-col gap-4 border border-white/10 bg-black/20 p-4 sm:flex-row sm:items-center sm:justify-between">
-            <div>
-              <div className="mb-1 text-[10px] font-heading font-semibold uppercase tracking-[0.22em] text-text-muted">
-                {t('event.offerCode', 'Offer code')}
-              </div>
-              <code className="font-mono text-xl font-bold tracking-[0.08em] text-gold-300 sm:text-2xl">{code}</code>
-            </div>
-            <button
-              type="button"
-              onClick={handleCopy}
-              className="inline-flex min-h-11 items-center justify-center gap-2 border border-gold-500/40 bg-gold-500/10 px-4 py-2.5 text-xs font-heading font-bold uppercase tracking-wider text-gold-300 transition-colors hover:border-gold-400 hover:bg-gold-500/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-300 focus-visible:ring-offset-2 focus-visible:ring-offset-navy-900"
-              aria-label={`${t('event.copyOfferCode', 'Copy code')} ${code}`}
-            >
-              {copyStatus === 'copied' ? <Check size={16} aria-hidden="true" /> : <Copy size={16} aria-hidden="true" />}
-              {copyStatus === 'copied'
-                ? t('event.offerCodeCopied', 'Copied')
-                : copyStatus === 'error'
-                  ? t('event.copyOfferCodeError', 'Try again')
-                  : t('event.copyOfferCode', 'Copy code')}
-            </button>
-            <span className="sr-only" role="status" aria-live="polite">
-              {copyStatus === 'copied'
-                ? t('event.offerCodeCopiedStatus', 'Offer code copied to clipboard')
-                : copyStatus === 'error'
-                  ? t('event.copyOfferCodeErrorStatus', 'Unable to copy the offer code. Select the code and copy it manually.')
-                  : ''}
-            </span>
-          </div>
-
-          {href && (
-            <a
-              href={href}
-              target="_blank"
-              rel="noopener noreferrer"
-              onClick={() => onLinkClicked(item, href)}
-              className="mt-5 inline-flex min-h-11 items-center gap-2 text-sm font-heading font-bold uppercase tracking-wider text-gold-400 transition-colors hover:text-gold-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-300 focus-visible:ring-offset-4 focus-visible:ring-offset-navy-900"
-            >
-              {item.link_label || t('event.learnMoreLink', 'Learn more')}
-              <ExternalLink size={15} aria-hidden="true" />
-            </a>
-          )}
+      <div className="on-line rounded p-6 md:col-span-2 lg:p-9">
+        <p className="font-semibold">{t('event.travelOffer', 'Travel offer')}</p>
+        <h3 className="mt-1 text-2xl leading-tight font-extrabold">{item.title}</h3>
+        {item.description && <p className="mt-3 max-w-2xl">{item.description}</p>}
+        <div className="mt-5 flex flex-wrap items-center gap-x-6 gap-y-3">
+          <p><span className="block font-semibold">{t('event.offerCode', 'Offer code')}</span><code className="font-mono text-2xl font-bold break-all">{code}</code></p>
+          <button type="button" onClick={handleCopy} className="btn btn-ink" aria-label={`${t('event.copyOfferCode', 'Copy code')} ${code}`}>
+            {copyStatus === 'copied' ? <Check size={18} aria-hidden="true" /> : <Copy size={18} aria-hidden="true" />}
+            {copyStatus === 'copied' ? t('event.offerCodeCopied', 'Copied') : copyStatus === 'error' ? t('event.copyOfferCodeError', 'Try again') : t('event.copyOfferCode', 'Copy code')}
+          </button>
+          <span className="sr-only" role="status" aria-live="polite">
+            {copyStatus === 'copied'
+              ? t('event.offerCodeCopiedStatus', 'Offer code copied to clipboard')
+              : copyStatus === 'error'
+                ? t('event.copyOfferCodeErrorStatus', 'Unable to copy the offer code. Select the code and copy it manually.')
+                : ''}
+          </span>
         </div>
+        {more}
       </div>
     );
   }
 
   return (
-    <div className="h-full border border-white/5 bg-navy-900 p-8 transition-colors duration-300 hover:border-gold-500/20">
-      <Plane size={24} className="mb-4 text-gold-500" aria-hidden="true" />
-      <h3 className="mb-3 font-heading text-lg font-bold">{item.title}</h3>
-      {item.value && (
-        <div className="mb-3 font-heading text-sm font-semibold uppercase tracking-wider text-gold-400">
-          {item.value}
-        </div>
-      )}
-      {item.description && <p className="text-sm leading-relaxed text-text-secondary">{item.description}</p>}
-      {href && (
-        <a
-          href={href}
-          target="_blank"
-          rel="noopener noreferrer"
-          onClick={() => onLinkClicked(item, href)}
-          className="mt-4 inline-flex min-h-11 items-center gap-2 text-xs text-gold-400 transition-colors hover:text-gold-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-300"
-        >
-          {item.link_label || t('event.learnMoreLink', 'Learn more')}
-          <ExternalLink size={12} aria-hidden="true" />
-        </a>
-      )}
+    <div className="border-t-2 border-ink pt-4">
+      <h3 className="text-xl font-extrabold">{item.title}</h3>
+      {item.value && <p className="mt-1 text-lg font-bold">{item.value}</p>}
+      {item.description && <p className="mt-2 text-slate">{item.description}</p>}
+      {more}
     </div>
+  );
+}
+
+function Fact({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div className="grid gap-x-6 border-b border-seam py-3 sm:grid-cols-[9rem_1fr]">
+      <dt className="font-bold">{label}</dt>
+      <dd className="min-w-0 whitespace-pre-line text-slate [overflow-wrap:anywhere]">{children}</dd>
+    </div>
+  );
+}
+
+function Hotel({ hotel }: { hotel: EventAccommodation }) {
+  const { t, i18n } = useTranslation();
+  const { tf } = useTranslatedField();
+  const photo = resolveMediaUrl(hotel.image_url);
+  const logo = photo ? null : getSponsorLogo(hotel.hotel_name);
+  const day = (value: string, year?: boolean) => new Date(`${value}T00:00:00`).toLocaleDateString(getDateLocale(i18n.language), { month: 'short', day: 'numeric', ...(year ? { year: 'numeric' } : {}) });
+  return (
+    <article className="grid gap-x-14 gap-y-6 lg:grid-cols-2">
+      {photo
+        ? <img src={photo} alt="" loading="lazy" className="aspect-[3/2] w-full rounded bg-seam object-cover" />
+        : logo && <div className="flex aspect-[3/2] items-center justify-center rounded bg-ink p-10"><img src={logo} alt="" loading="lazy" className="max-h-full w-full max-w-sm object-contain" /></div>}
+      <div>
+        <h3 className="text-2xl font-extrabold">{tf(hotel, 'hotel_name')}</h3>
+        {hotel.description && <p className="mt-3 whitespace-pre-line text-slate">{tf(hotel, 'description')}</p>}
+        <dl className="mt-5 border-t-2 border-ink">
+          {hotel.room_types && <Fact label={t('event.roomTypes', 'Rooms')}>{tf(hotel, 'room_types')}</Fact>}
+          {hotel.rate_info && <Fact label={t('event.rates', 'Rates')}><strong className="text-ink">{tf(hotel, 'rate_info')}</strong></Fact>}
+          {hotel.inclusions && <Fact label={t('event.inclusions', 'Includes')}>{tf(hotel, 'inclusions')}</Fact>}
+          {hotel.check_in_date && hotel.check_out_date && <Fact label={t('event.dates', 'Dates')}>{`${day(hotel.check_in_date)} – ${day(hotel.check_out_date, true)}`}</Fact>}
+          {hotel.booking_code && <Fact label={t('event.promoCode', 'Code')}><strong className="font-mono text-lg text-ink">{hotel.booking_code}</strong></Fact>}
+          {splitCommaSeparated(hotel.contact_email).map((email, i) => <Fact key={email} label={i ? '' : t('event.bookingEmails', 'Email')}><a href={`mailto:${email}`} className="flex min-h-11 items-center gap-2 font-semibold text-ink underline sm:min-h-0"><Mail size={17} className="shrink-0" aria-hidden="true" />{email}</a></Fact>)}
+          {hotel.contact_phone && <Fact label={t('event.bookingPhone', 'Phone')}><a href={`tel:${hotel.contact_phone.replace(/\s+/g, '')}`} className="flex min-h-11 items-center gap-2 font-semibold text-ink underline sm:min-h-0"><Phone size={17} className="shrink-0" aria-hidden="true" />{hotel.contact_phone}</a></Fact>}
+        </dl>
+        {hotel.booking_url && <a href={hotel.booking_url} target="_blank" rel="noopener noreferrer" className="btn btn-ink mt-6">{t('event.bookNow', 'Book Now')}<ArrowUpRight size={18} aria-hidden="true" /></a>}
+      </div>
+    </article>
   );
 }
 
@@ -226,7 +194,6 @@ export default function EventDetailPage() {
   const { t, i18n } = useTranslation();
   const { slug } = useParams<{ slug: string }>();
   const { hash } = useLocation();
-  const shouldReduceMotion = useReducedMotion();
   const posthog = usePostHog();
   const { events, loading, error, retry } = useEvents();
 
@@ -253,20 +220,22 @@ export default function EventDetailPage() {
   }, [hash, loading, resultsLoading, mainEvent, readyResultsSlug]);
 
   if (loading || resultsLoading) {
-    return <div className="min-h-screen pt-20"><LoadingSpinner /></div>;
+    return (
+      <div className="min-h-[90rem] bg-white" role="status">
+        <div className="mat" style={{ '--mat-seams': MAT_SEAMS } as CSSProperties}><div className="mat-floor h-[38rem]"><p className="wrap py-8 font-bold">{t('common.loading')}</p></div></div>
+      </div>
+    );
   }
 
   if (error) {
     return (
-      <div className="min-h-[70vh] flex items-center justify-center px-4 pt-24 pb-12">
-        <section role="alert" className="w-full max-w-lg border border-gold/20 bg-navy-800 p-6 sm:p-10 text-center rounded-xl">
-          <h1 className="font-heading text-3xl text-gold mb-4">{t('eventDetail.loadErrorTitle')}</h1>
-          <p className="text-text-secondary mb-6">{t('eventDetail.loadErrorMessage')}</p>
-          <button type="button" onClick={retry} className="min-h-11 px-6 py-3 bg-gold text-navy-900 font-semibold rounded-lg hover:bg-gold/90 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-gold">
-            {t('eventDetail.retry')}
-          </button>
-        </section>
-      </div>
+      <section role="alert" className="on-gi band min-h-[36rem]">
+        <div className="wrap">
+          <SectionTitle as="h1">{t('eventDetail.loadErrorTitle')}</SectionTitle>
+          <p className="mt-5 text-lg text-slate">{t('eventDetail.loadErrorMessage')}</p>
+          <button type="button" onClick={retry} className="btn btn-ink mt-7">{t('eventDetail.retry')}</button>
+        </div>
+      </section>
     );
   }
 
@@ -332,16 +301,6 @@ export default function EventDetailPage() {
   const activeAccommodations = (mainEvent?.event_accommodations ?? [])
     .filter(a => a.active)
     .sort((a, b) => a.sort_order - b.sort_order);
-  const accommodationImages = activeAccommodations
-    .map(a => resolveMediaUrl(a.image_url) || getSponsorLogo(a.hotel_name))
-    .filter((url): url is string => url !== null && url !== undefined);
-  const accommodationBackdrop = activeAccommodations
-    .map(a => resolveMediaUrl(a.image_url))
-    .find((url): url is string => url !== null && url !== undefined);
-  const featuredAccommodationUsesLogo = activeAccommodations.length === 1
-    && !resolveMediaUrl(activeAccommodations[0].image_url)
-    && accommodationImages.length > 0;
-
   // Use translated JSONB arrays for current locale (falls back to English)
   const venueHighlightsRaw = mainEvent ? tfa<typeof mainEvent, { title: string; description: string }>(mainEvent, 'venue_highlights' as keyof typeof mainEvent & string) : [];
   const venueHighlights = getValidItems(venueHighlightsRaw.length > 0 ? venueHighlightsRaw : mainEvent?.venue_highlights);
@@ -367,12 +326,6 @@ export default function EventDetailPage() {
   // or star rating only when the organizers have actually published one.
   const eventTagline = isClosed ? '' : eventTaglineRaw;
   const eventStars = mainEvent?.asjjf_stars && mainEvent.asjjf_stars > 0 ? mainEvent.asjjf_stars : null;
-  const asjjfRankText = eventStars
-    ? t('event.asjjfRankDynamic', {
-        count: eventStars,
-        defaultValue: `ASJJF ${eventStars}-Star Ranked Event`,
-      })
-    : t('event.asjjfSanctioned', 'ASJJF Sanctioned Event');
   const shareUrl = mainEvent?.slug
     ? `https://marianasopen.com/events/${mainEvent.slug}`
     : 'https://marianasopen.com';
@@ -386,10 +339,6 @@ export default function EventDetailPage() {
         linkLabel: step.link_label || '',
       }))
     : [];
-  const registrationLinks = getRegistrationLinks(mainEvent);
-  const isRegistrationClosed = isClosed;
-  const canShowRegistrationActions = !isRegistrationClosed && registrationLinks.hasAny;
-  const canShowRegistrationSection = !isRegistrationClosed && (displayRegistrationSteps.length > 0 || registrationLinks.hasAny);
   const ticketSalesUrl = normalizeExternalUrl(mainEvent?.ticket_sales_url);
   const translatedTicketOptions = mainEvent
     ? tfa<typeof mainEvent, EventTicketOption>(mainEvent, 'ticket_options')
@@ -403,7 +352,7 @@ export default function EventDetailPage() {
     ? { src: uploadedTicketFlyer, srcSet: undefined }
     : staticTicketFlyer;
   const ticketSalesStatus = mainEvent?.ticket_sales_status ?? 'unavailable';
-  const ticketSalesAreActive = !isRegistrationClosed && ticketSalesStatus === 'on_sale';
+  const ticketSalesAreActive = !isClosed && ticketSalesStatus === 'on_sale';
   const canBuySpectatorTickets = ticketSalesAreActive && !!ticketSalesUrl;
   const canShowTicketSection = ticketSalesStatus !== 'unavailable'
     && (ticketSalesStatus !== 'on_sale'
@@ -420,12 +369,6 @@ export default function EventDetailPage() {
     || displayTravelItems.length > 0
     || displayVisaItems.length > 0
     || activeAccommodations.length > 0;
-  const displayVenueHighlights = venueHighlights.length > 0
-    ? venueHighlights
-    : mainEvent
-      ? [{ title: eventCity, description: eventCountry }]
-      : [];
-
   const galleryImages = (mainEvent?.event_gallery_images ?? [])
     .map(image => {
       const src = image.thumbnail_url || (isBrowserPreviewableImage(image.content_type) ? image.image_url : null);
@@ -533,1076 +476,347 @@ export default function EventDetailPage() {
     });
   };
 
-  const handleShare = (platform: string) => {
-    const urls: Record<string, string> = {
-      Facebook: `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(shareUrl)}`,
-      Twitter: `https://twitter.com/intent/tweet?text=${encodeURIComponent(shareText)}&url=${encodeURIComponent(shareUrl)}`,
-      LINE: `https://social-plugins.line.me/lineit/share?url=${encodeURIComponent(shareUrl)}&text=${encodeURIComponent(shareText)}`,
-      KakaoTalk: `https://story.kakao.com/share?url=${encodeURIComponent(shareUrl)}`,
-    };
-    window.open(urls[platform], '_blank', 'width=600,height=400');
-  };
-
+  const dateParts = mainEvent.date
+    ? new Intl.DateTimeFormat(getDateLocale(i18n.language), { month: 'long', year: 'numeric' }).formatToParts(new Date(`${mainEvent.date}T00:00:00`))
+    : [];
+  const mapUrl = mainEvent.latitude && mainEvent.longitude
+    ? `https://maps.google.com/?q=${mainEvent.latitude},${mainEvent.longitude}`
+    : `https://maps.google.com/?q=${encodeURIComponent(mainEvent.venue_address ? `${mainEvent.venue_address}, ${eventCity}, ${eventCountry}` : `${eventVenueName} ${eventCity} ${eventCountry}`)}`;
+  const hasPrizes = hasCashPrizes || hasTripPackages || !!prizePoolDisplay;
+  const hasFeeSection = registrationFeeSections.length > 0 || registrationInfoItems.length > 0;
+  const facts = (
+    <>
+      <p className="mt-5 text-xl leading-snug font-bold lg:text-2xl">{formatEventDate(mainEvent)}</p>
+      <p className="mt-1 text-lg leading-snug">{[eventVenueName, eventCity, eventCountry].filter((part, i, all) => part && all.indexOf(part) === i).join(', ')}</p>
+    </>
+  );
+  const galleryLink = galleryImagesCount > 0 && (
+    <Link to={`/events/${mainEvent.slug}/gallery`} className="btn btn-outline">{t('season.viewGallery')} ({galleryImagesCount.toLocaleString(getDateLocale(i18n.language))})</Link>
+  );
 
   const gallerySection = galleryImages.length > 0 ? (
-      <section id="gallery" className="py-10 sm:py-14" aria-label={t('season.gallery')}>
-        <div className="max-w-7xl mx-auto px-4 sm:px-6">
-          <div className="mb-4 flex items-center justify-between gap-4">
-            <div>
-              <p className="text-xs font-heading font-semibold uppercase tracking-[0.24em] text-gold-400">
-                {t('season.gallery')}
-              </p>
-              {galleryImagesCount > galleryImages.length && (
-                <p className="mt-1 text-xs text-text-muted">
-                  {t('season.galleryPreview', { shown: galleryImages.length, count: galleryImagesCount })}
-                </p>
-              )}
-            </div>
-            {mainEvent && (
-              <Link to={`/events/${mainEvent.slug}/gallery`} className="inline-flex min-h-11 items-center gap-2 text-sm text-gold-400 hover:text-gold-300">
-                {t('season.viewAllPhotos')} <ExternalLink size={12} />
-              </Link>
-            )}
-          </div>
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-            {galleryImages.map((img, i) => (
-              <ScrollReveal key={i} delay={i * 0.08}>
-                <Link to={`/events/${mainEvent.slug}/gallery?photo=${img.id}`} className="relative block overflow-hidden aspect-[3/2] border border-white/5 group focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-gold-400">
-                  <ImageWithShimmer src={img.src} alt={img.alt} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" />
-                  {img.caption && (
-                    <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-navy-900/90 to-transparent p-3">
-                      <div className="text-xs text-text-secondary truncate">{img.caption}</div>
-                    </div>
-                  )}
-                </Link>
-              </ScrollReveal>
-            ))}
-          </div>
+    <section id="gallery" className="on-ink band" aria-label={t('season.gallery')}>
+      <div className="wrap">
+        <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-3">
+          <SectionTitle>{t('season.gallery')}</SectionTitle>
+          <Link to={`/events/${mainEvent.slug}/gallery`} className="textlink">{t('season.viewAllPhotos')} ({galleryImagesCount.toLocaleString(getDateLocale(i18n.language))})<ArrowRight size={18} aria-hidden="true" /></Link>
         </div>
-      </section>
-      ) : null;
-
-
+      </div>
+      <div className="mt-7 grid grid-cols-2 gap-1 lg:grid-cols-4">
+        {galleryImages.map(img => (
+          <Link key={img.id} to={`/events/${mainEvent.slug}/gallery?photo=${img.id}`} className="block aspect-[3/2] overflow-hidden bg-ink-2">
+            <img src={img.src} alt={img.alt} loading="lazy" decoding="async" className="size-full object-cover" />
+          </Link>
+        ))}
+      </div>
+    </section>
+  ) : null;
 
   const awaitingResults = isCompleted && hasEventResults(mainEvent) && readyResultsSlug !== mainEvent.slug;
+
   return (
     <>
-    {awaitingResults && <div className="min-h-screen pt-20"><LoadingSpinner /></div>}
-    <div className={`min-h-screen pt-20 ${awaitingResults ? 'hidden' : ''}`}>
-      <SEO
-        title={seoTitle}
-        description={seoDescription}
-        path={canonicalPath}
-        image={heroImageUrl}
-        type="website"
-        structuredData={eventSchema ? [eventSchema] : []}
-      />
-      {/* Hero with background image */}
-      <section className="relative py-24 sm:py-32 overflow-hidden">
-        <div className="absolute inset-0">
-          {heroImageUrl ? (
-            <img
-              src={heroImageUrl}
-              alt=""
-              className="w-full h-full object-cover"
-            />
-          ) : (
-            <ImageWithShimmer
-              src="/images/action-match-3.webp"
-              alt=""
-              className="w-full h-full object-cover"
-            />
-          )}
-          <div className="absolute inset-0 bg-navy-900/75" />
-          <div className="absolute inset-0 bg-gradient-to-t from-navy-900 via-navy-900/50 to-transparent" />
-        </div>
+      <SEO title={seoTitle} description={seoDescription} path={canonicalPath} image={heroImageUrl} type="website" structuredData={eventSchema ? [eventSchema] : []} />
 
-        <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6">
-          <motion.div
-            initial={shouldReduceMotion ? {} : { opacity: 0, y: 30 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.8 }}
-            className="max-w-4xl"
-          >
-            <div className="flex items-center gap-2 mb-6">
-              {eventStars ? Array.from({ length: eventStars }).map((_, i) => (
-                <Star key={i} size={16} className="fill-gold-500 text-gold-500" />
-              )) : null}
-              <span className={`text-gold-400 text-sm font-heading uppercase tracking-wider ${eventStars ? 'ml-2' : ''}`}>
-                {asjjfRankText}
-              </span>
+      {isCompleted ? (
+        <PhotoOpening src={heroImageUrl}>
+            <PhaseLabel phase={phase} className="text-line" />
+            <h1 className="display event-title mt-2" style={{ '--fit': fitWords(eventName, 10) } as CSSProperties}><Unbroken text={eventName} /></h1>
+            {facts}
+            <Stars count={eventStars} className="mt-3 text-line" />
+            <div className="mt-6 flex flex-wrap gap-3">
+              {hasEventResults(mainEvent) && <a href="#results" className="btn btn-line">{t('results.viewResults')}</a>}
+              {galleryLink}
             </div>
-
-            <p className={`mb-5 inline-flex items-center border px-3 py-2 text-sm font-heading font-semibold uppercase tracking-wider ${isCancelled ? 'border-red-400/40 text-red-200' : 'border-gold-500/30 text-gold-300'}`}>
-              {t(`season.phase.${phase}`)}
-            </p>
-            <h1 className="text-4xl sm:text-6xl lg:text-7xl font-heading font-black uppercase leading-[0.9] mb-6">
-              {mainEvent ? (
-                <>
-                  <span className="text-text-primary">{eventName.split(' ').slice(0, -1).join(' ')}</span>
-                  <br />
-                  <span className="bg-gradient-to-r from-gold-500 to-gold-300 bg-clip-text text-transparent">
-                    {eventName.split(' ').slice(-1)[0]}
-                  </span>
-                </>
+        </PhotoOpening>
+      ) : (
+        <section className="mat" style={{ '--mat-seams': MAT_SEAMS } as CSSProperties}>
+          <div className="mat-floor event-mat">
+            <div className="event-mat-copy">
+              <p className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[1.1875rem] text-line"><PhaseLabel phase={phase} /><Stars count={eventStars} /></p>
+              <h1 className={`display event-title mt-2 ${isCancelled ? 'line-through' : ''}`} style={{ '--fit': fitWords(eventName, 10) } as CSSProperties}><Unbroken text={eventName} /></h1>
+              {eventTagline && <p className="mt-3 text-xl font-bold">{eventTagline}</p>}
+              {facts}
+              {!isCancelled && hasPrizes && <p className="mt-3 text-[1.1875rem] font-extrabold text-line">{hasCashPrizes ? (prizePoolDisplay || t('event.totalPrizePool')) : hasTripPackages ? t('event.tripPackages', 'Trip Packages to Guam') : prizePoolDisplay}</p>}
+              {isCancelled ? (
+                <div className="mt-5 max-w-xl">
+                  <p className="text-lg">{t('season.cancelledDescription')}</p>
+                  <Link to="/calendar" className="btn btn-line mt-5">{t('hero.learnMore')}</Link>
+                </div>
               ) : (
                 <>
-                  <span className="text-text-primary">Marianas</span>
-                  <br />
-                  <span className="bg-gradient-to-r from-gold-500 to-gold-300 bg-clip-text text-transparent">
-                    Open
-                  </span>
+                  <RegisterButtons event={mainEvent} className="mt-6" />
+                  <div className="mt-3 flex flex-wrap gap-3">
+                    {canBuySpectatorTickets && <a href={ticketSalesUrl || undefined} target="_blank" rel="noopener noreferrer" onClick={() => trackTicketClick('hero')} className="btn btn-gi">{t('event.buySpectatorTickets', 'Buy Spectator Tickets')}<ArrowUpRight size={18} aria-hidden="true" /></a>}
+                    {galleryLink}
+                  </div>
                 </>
               )}
-            </h1>
-
-            {eventTagline ? (
-              <p className="text-xl text-text-secondary font-heading uppercase tracking-wider mb-8">
-                {eventTagline}
-              </p>
-            ) : null}
-
-            <div className="flex flex-wrap gap-6 text-sm text-text-secondary">
-              <div className="flex items-center gap-2">
-                <Calendar size={16} className="text-gold-500" />
-                {formatEventDate(mainEvent)}
-              </div>
-              <div className="flex items-center gap-2">
-                <MapPin size={16} className="text-gold-500" />
-                {mainEvent ? `${eventVenueName}` : t('event.venue')}
-              </div>
-              {!isClosed && (hasCashPrizes || hasTripPackages || prizePoolDisplay) && (
-              <div className="flex items-center gap-2">
-                <Trophy size={16} className="text-gold-500" />
-                {hasCashPrizes ? (prizePoolDisplay || t('event.totalPrizePool')) : hasTripPackages ? t('event.tripPackages', 'Trip Packages to Guam') : prizePoolDisplay}
-              </div>
-              )}
             </div>
-
-            {(canBuySpectatorTickets || canShowRegistrationActions) && (
-              <div className="mt-8 flex flex-col sm:flex-row gap-3">
-                {canBuySpectatorTickets && (
-                  <a
-                    href={ticketSalesUrl || undefined}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    onClick={() => trackTicketClick('hero')}
-                    className="inline-flex min-h-12 items-center justify-center gap-2 bg-gold-500 px-6 py-3 text-sm font-heading font-bold uppercase tracking-wider text-navy-900 shadow-[0_0_40px_rgba(226,178,68,0.2)] transition-colors hover:bg-gold-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-300 focus-visible:ring-offset-2 focus-visible:ring-offset-navy-900"
-                  >
-                    <Ticket size={16} />
-                    {t('event.buySpectatorTickets', 'Buy Spectator Tickets')}
-                    <ExternalLink size={14} />
-                  </a>
-                )}
-                {registrationLinks.hasDirect ? (
-                  <>
-                    {registrationLinks.gi && (
-                      <a
-                        href={registrationLinks.gi}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex min-h-12 items-center justify-center gap-2 border border-white/20 bg-navy-900/60 px-6 py-3 text-sm font-heading font-bold uppercase tracking-wider text-text-primary backdrop-blur-sm transition-colors hover:border-gold-500/50 hover:text-gold-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-300 focus-visible:ring-offset-2 focus-visible:ring-offset-navy-900"
-                      >
-                        {t('event.registerToCompeteGi', 'Register to Compete (Gi)')}
-                        <ExternalLink size={14} />
-                      </a>
-                    )}
-                    {registrationLinks.nogi && (
-                      <a
-                        href={registrationLinks.nogi}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex min-h-12 items-center justify-center gap-2 border border-gold-500/70 bg-navy-900/50 px-6 py-3 text-sm font-heading font-bold uppercase tracking-wider text-gold-300 backdrop-blur-sm transition-colors hover:bg-gold-500/10 hover:text-gold-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-300 focus-visible:ring-offset-2 focus-visible:ring-offset-navy-900"
-                      >
-                        {t('event.registerToCompeteNogi', 'Register to Compete (No-Gi)')}
-                        <ExternalLink size={14} />
-                      </a>
-                    )}
-                  </>
-                ) : (
-                  <a
-                    href={registrationLinks.legacy}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex min-h-12 items-center justify-center gap-2 border border-white/20 bg-navy-900/60 px-6 py-3 text-sm font-heading font-bold uppercase tracking-wider text-text-primary backdrop-blur-sm transition-colors hover:border-gold-500/50 hover:text-gold-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-300 focus-visible:ring-offset-2 focus-visible:ring-offset-navy-900"
-                  >
-                    {t('event.registerToCompete', 'Register to Compete')}
-                    <ExternalLink size={14} />
-                  </a>
-                )}
+            {mainEvent.date && (
+              <div className="event-mat-date" aria-hidden="true">
+                <p className="season-mat-month display" style={{ '--fit': Math.min(1, 12.5 / dateParts.map(part => part.value).join('').length) } as CSSProperties}>
+                  <span>{dateParts.map((part, i) => part.type === 'year' ? <span key={i} className="text-line">{part.value}</span> : part.value)}</span>
+                </p>
+                <MatDay label={matLabel(mainEvent.date, mainEvent.end_date)} laid={!isCancelled} drop />
               </div>
             )}
-            {mainEvent && galleryImagesCount > 0 && (
-              <Link
-                to={`/events/${mainEvent.slug}/gallery`}
-                className="mt-8 inline-flex items-center gap-2 border border-gold-500/30 bg-gold-500/10 px-5 py-3 text-sm font-heading font-semibold uppercase tracking-wider text-gold-300 transition-colors hover:border-gold-400/60 hover:bg-gold-500/15 hover:text-gold-200"
-              >
-                <ImageIcon size={16} />
-                {t('season.viewGallery')}
-                <span className="text-text-muted normal-case tracking-normal">
-                  {t('season.photoCount', { count: galleryImagesCount })}
-                </span>
-              </Link>
-            )}
-          </motion.div>
-        </div>
-      </section>
+          </div>
+        </section>
+      )}
 
       {isCompleted && (
-        <>
-          <div id="results" className="min-h-72 scroll-mt-24">
-            {hasEventResults(mainEvent) ? (
-              <EventResultsSection eventSlug={mainEvent.slug} sourceUrls={officialResultsLinks} importedAt={mainEvent.results_imported_at} onReady={onResultsReady} />
-            ) : (
-              <section className="mx-auto max-w-7xl px-4 py-12 sm:px-6 sm:py-16">
-                <div className="border border-gold-500/20 bg-surface p-6 sm:p-8">
-                  <Trophy size={24} className="mb-4 text-gold-400" />
-                  <h2 className="font-heading text-2xl font-bold text-text-primary">{t('results.title')}</h2>
-                  <p className="mt-3 max-w-2xl text-text-secondary">{t(mainEvent.results_count === 0 ? 'season.resultsFinalizing' : 'season.resultsUnavailable')}</p>
-                  {officialResultsLinks.length > 0 && (
-                    <div className="mt-5 flex flex-wrap gap-3">
-                      {officialResultsLinks.map((url, index) => (
-                        <a key={url} href={url} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center gap-2 border border-gold-500/30 px-4 py-2 text-sm text-gold-300 hover:bg-gold-500/10 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-gold-400">
-                          {t('season.officialResults')}{officialResultsLinks.length > 1 ? ` (${index + 1})` : ''}<ExternalLink size={14} />
-                        </a>
-                      ))}
+        <div id="results" className="scroll-mt-16 lg:scroll-mt-[4.5rem]">
+          {hasEventResults(mainEvent) ? (
+            <EventResultsSection eventSlug={mainEvent.slug} sourceUrls={officialResultsLinks} importedAt={mainEvent.results_imported_at} onReady={onResultsReady} />
+          ) : (
+            <section className="on-gi band">
+              <div className="wrap">
+                <SectionTitle>{t('results.title')}</SectionTitle>
+                <p className="mt-5 max-w-2xl text-lg text-slate">{t(mainEvent.results_count === 0 ? 'season.resultsFinalizing' : 'season.resultsUnavailable')}</p>
+                {officialResultsLinks.length > 0 && (
+                  <div className="mt-6 flex flex-wrap gap-3">
+                    {officialResultsLinks.map((url, index) => (
+                      <a key={url} href={url} target="_blank" rel="noopener noreferrer" className="btn btn-ink">
+                        {t('season.officialResults')}{officialResultsLinks.length > 1 ? ` (${index + 1})` : ''}<ArrowUpRight size={18} aria-hidden="true" />
+                      </a>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </section>
+          )}
+        </div>
+      )}
+
+      {!awaitingResults && <>
+        {isCompleted && <>
+          {gallerySection}
+          <section className="on-tape band">
+            <div className="wrap">
+              <h2 className="text-2xl font-extrabold">{t('season.recap')}</h2>
+              <p className="mt-3 max-w-3xl text-lg text-slate">{t('season.eventRecap', { event: eventName, date: formatEventDate(mainEvent), city: eventCity, country: eventCountry })}</p>
+              {eventVenueName && <p className="mt-1 text-lg text-slate">{eventVenueName}</p>}
+              <Link to="/events/past" className="textlink mt-3">{t('nav.pastEvents')}<ArrowRight size={18} aria-hidden="true" /></Link>
+            </div>
+          </section>
+        </>}
+
+        {!isClosed && <>
+          {(eventPoster || hasMeaningfulText(eventDescription) || hasFeeSection) && (
+            <section className="on-gi band">
+              <div className={`wrap grid gap-x-16 gap-y-10 ${eventPoster ? 'lg:grid-cols-[22rem_1fr] xl:grid-cols-[26rem_1fr]' : ''}`}>
+                {eventPoster && (
+                  <a href={eventPoster.src} target="_blank" rel="noopener noreferrer" aria-label={`${t('event.officialPoster', 'Official Poster')}: ${eventPoster.label}`} className="order-2 block lg:order-1">
+                    <img src={eventPoster.src} alt={eventPoster.label} loading="lazy" className="mx-auto block h-auto max-h-[40rem] w-full object-contain lg:object-top" />
+                    <span className="textlink mt-2">{t('event.officialPoster', 'Official Poster')}<ArrowUpRight size={17} aria-hidden="true" /></span>
+                  </a>
+                )}
+                <div className="order-1 min-w-0 lg:order-2">
+                  {hasMeaningfulText(eventDescription) && <p className="max-w-2xl text-xl leading-relaxed whitespace-pre-line text-slate">{eventDescription}</p>}
+                  {registrationFeeSections.length > 0 && (
+                    <div className={hasMeaningfulText(eventDescription) ? 'mt-10' : ''}>
+                      <SectionTitle>{t('event.registrationFees', 'Registration Fees')}</SectionTitle>
+                      <div className="mt-6 grid gap-x-10 gap-y-8 md:grid-cols-2">
+                        {registrationFeeSections.map((section, i) => (
+                          <FeeTable key={section.title} title={section.title} rows={section.rows ?? []} published={mainEvent.registration_fee_sections?.length === registrationFeeSections.length ? mainEvent.registration_fee_sections[i].rows ?? [] : []} countryCode={mainEvent.country_code} />
+                        ))}
+                      </div>
+                      <RegisterButtons event={mainEvent} tone="ink" className="mt-7" />
                     </div>
                   )}
                 </div>
-              </section>
-            )}
-          </div>
-          {gallerySection}
-          <section className="mx-auto max-w-7xl px-4 py-10 sm:px-6 sm:py-14">
-            <h2 className="font-heading text-2xl font-bold text-text-primary">{t('season.recap')}</h2>
-            <p className="mt-3 max-w-3xl text-text-secondary leading-relaxed">{t('season.eventRecap', { event: eventName, date: formatEventDate(mainEvent), city: eventCity, country: eventCountry })}</p>
-            {eventVenueName && <p className="mt-3 text-sm text-text-secondary">{eventVenueName}</p>}
-            <Link to="/events/past" className="mt-4 inline-flex min-h-11 items-center text-sm text-gold-300 hover:text-gold-200">{t('nav.pastEvents')}</Link>
-          </section>
-        </>
-      )}
-      {isCancelled && (
-        <section className="mx-auto max-w-7xl px-4 py-12 sm:px-6">
-          <p className="max-w-2xl text-text-secondary">{t('season.cancelledDescription')}</p>
-          <Link to="/calendar" className="mt-5 inline-flex min-h-11 items-center border border-gold-500/30 px-5 py-3 text-sm text-gold-300 hover:bg-gold-500/10">{t('hero.learnMore')}</Link>
-        </section>
-      )}
-      {!isClosed && <>
-      {canShowTicketSection && (
-        <section id="spectator-tickets" className="relative overflow-hidden border-y border-gold-500/15 bg-surface/35 py-20 sm:py-28">
-          <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_15%_30%,rgba(226,178,68,0.10),transparent_34%)]" />
-          <div className={`relative mx-auto grid grid-cols-1 gap-10 px-4 sm:px-6 ${ticketSalesAreActive && ticketFlyer ? 'max-w-7xl lg:grid-cols-[minmax(0,0.82fr)_minmax(0,1.18fr)] lg:gap-16' : 'max-w-3xl'}`}>
-            {ticketSalesAreActive && ticketFlyer && (
-              <ScrollReveal>
-                <div className="mx-auto max-w-xl overflow-hidden border border-gold-500/25 bg-navy-900 shadow-[0_24px_80px_rgba(0,0,0,0.35)] lg:sticky lg:top-28">
-                  <img
-                    src={ticketFlyer.src}
-                    srcSet={ticketFlyer.srcSet}
-                    sizes="(min-width: 1024px) 40vw, (min-width: 640px) 70vw, 100vw"
-                    width="1081"
-                    height="1351"
-                    loading="lazy"
-                    decoding="async"
-                    alt={t('event.ticketFlyerAlt', {
-                      eventName,
-                      defaultValue: `Official ${eventName} spectator ticket sales flyer`,
-                    })}
-                    className="h-auto w-full"
-                  />
-                </div>
-              </ScrollReveal>
-            )}
+              </div>
+            </section>
+          )}
 
-            <ScrollReveal delay={0.08}>
-              <div className="flex h-full flex-col justify-center">
-                <div className="mb-3 flex items-center gap-2 text-xs font-heading font-bold uppercase tracking-[0.22em] text-gold-400">
-                  <Ticket size={16} />
-                  {t('event.spectatorAdmission', 'Spectator Admission')}
-                </div>
-                <h2 className="max-w-2xl font-heading text-4xl font-black uppercase leading-none text-text-primary sm:text-5xl">
-                  {ticketSalesAreActive
+          {registrationInfoItems.length > 0 && (
+            <section className="on-ink band">
+              <div className="wrap">
+                <SectionTitle>{t('event.importantRegistrationInfo', 'Important Registration Info')}</SectionTitle>
+                <dl className="mt-8 grid gap-x-14 gap-y-7 md:grid-cols-2 lg:grid-cols-3">
+                  {registrationInfoItems.map(item => (
+                    <div key={`${item.label}-${item.value}`} className="border-t-2 border-line pt-3">
+                      <dt className="text-lg font-extrabold">{item.label}</dt>
+                      <dd className="mt-1 whitespace-pre-line text-mist [overflow-wrap:anywhere]">{/^\S+@\S+\.\S+$/.test(item.value.trim()) ? <a href={`mailto:${item.value.trim()}`} className="inline-flex min-h-11 items-center font-semibold text-white underline">{item.value}</a> : item.value}</dd>
+                    </div>
+                  ))}
+                </dl>
+              </div>
+            </section>
+          )}
+
+          {displayRegistrationSteps.length > 0 && (
+            <section className="on-gi band">
+              <div className="wrap">
+                <SectionTitle>{t('event.howToRegister')}</SectionTitle>
+                <ol className="mt-8 grid gap-x-12 gap-y-9 md:grid-cols-3">
+                  {displayRegistrationSteps.map((step, i) => (
+                    <li key={step.step}>
+                      <span className="display text-5xl text-mat" aria-hidden="true">{i + 1}</span>
+                      <h3 className="mt-2 text-xl font-extrabold">{step.title}</h3>
+                      <p className="mt-1 text-slate">{step.desc}</p>
+                      {step.url && <a href={step.url} target="_blank" rel="noopener noreferrer" className="textlink">{step.linkLabel || t('event.learnMoreLink', 'Learn more')}<ArrowUpRight size={17} aria-hidden="true" /></a>}
+                    </li>
+                  ))}
+                </ol>
+                {registrationFeeSections.length === 0 && <RegisterButtons event={mainEvent} tone="ink" className="mt-8" />}
+              </div>
+            </section>
+          )}
+
+          {canShowTicketSection && (
+            <section id="spectator-tickets" className="on-line band">
+              <div className={`wrap grid gap-x-16 gap-y-10 ${ticketSalesAreActive && ticketFlyer ? 'lg:grid-cols-[1.2fr_1fr]' : ''}`}>
+                <div className="min-w-0">
+                  <SectionTitle>{ticketSalesAreActive
                     ? t('event.ticketsOnSale', 'Tickets on sale now')
                     : ticketSalesStatus === 'sold_out'
                       ? t('event.ticketsSoldOut', 'Tickets Sold Out')
-                      : t('event.ticketSalesClosed', 'Ticket Sales Closed')}
-                </h2>
-                <p className="mt-5 max-w-2xl text-base leading-relaxed text-text-secondary">
-                  {ticketSalesAreActive
-                    ? t('event.ticketIntro', 'Purchase spectator admission online or in person. Competitors should use the separate ASJJF registration links.')
-                    : ticketSalesStatus === 'sold_out'
-                      ? t('event.ticketsSoldOutDescription', 'Spectator tickets for this event are sold out. Competitor registration is separate.')
-                      : t('event.ticketSalesClosedDescription', 'Spectator ticket sales for this event are closed. Competitor registration is separate.')}
-                </p>
-
-                {ticketSalesAreActive && ticketOptions.length > 0 && (
-                  <div className="mt-8 overflow-hidden border border-white/10 bg-navy-900/55">
-                    <div className="grid grid-cols-[minmax(0,1fr)_5.75rem_5.75rem] border-b border-white/10 bg-white/[0.03] px-4 py-3 text-[10px] font-heading font-bold uppercase tracking-wider text-text-muted sm:grid-cols-[minmax(0,1fr)_7rem_7rem] sm:px-5">
-                      <span>{t('event.admissionOption', 'Admission')}</span>
-                      <span className="text-right text-gold-400">{t('event.earlyBird', 'Early Bird')}</span>
-                      <span className="text-right">{t('event.atTheDoor', 'At the Door')}</span>
-                    </div>
-                    {ticketOptions.map((option, index) => (
-                      <div key={`${option.label}-${index}`} className="grid min-h-16 grid-cols-[minmax(0,1fr)_5.75rem_5.75rem] items-center border-b border-white/5 px-4 py-3 last:border-0 sm:grid-cols-[minmax(0,1fr)_7rem_7rem] sm:px-5">
-                        <div className="min-w-0 pr-3">
-                          <div className="text-sm font-semibold text-text-primary sm:text-base">{option.label}</div>
-                          {option.description && <div className="mt-0.5 text-xs text-text-muted">{option.description}</div>}
-                        </div>
-                        <div className="text-right font-heading text-xl font-black text-gold-400 sm:text-2xl">{formatTicketPrice(option.early_bird_price, i18n.language)}</div>
-                        <div className="text-right font-heading text-lg font-bold text-text-secondary sm:text-xl">{formatTicketPrice(option.regular_price, i18n.language)}</div>
-                      </div>
-                    ))}
-                  </div>
-                )}
-
-                {ticketSalesAreActive && (
-                  <div className="mt-5 flex items-start gap-2 border-l-2 border-gold-500/60 bg-gold-500/[0.06] px-4 py-3 text-sm text-text-secondary">
-                    <Clock size={16} className="mt-0.5 shrink-0 text-gold-400" />
-                    {mainEvent?.ticket_early_bird_ends_on
-                      ? t('event.earlyBirdDeadline', {
-                          date: new Date(`${mainEvent.ticket_early_bird_ends_on}T00:00:00`).toLocaleDateString(getDateLocale(i18n.language), { month: 'long', day: 'numeric', year: 'numeric' }),
-                          defaultValue: 'Early-bird pricing ends {{date}}.',
-                        })
-                      : t('event.earlyBirdLimited', 'Early-bird pricing is available for a limited time.')}
-                  </div>
-                )}
-
-                {ticketSalesAreActive && mainEvent?.ticket_in_person_name && (
-                  <div className="mt-6 border border-white/10 px-5 py-4">
-                    <div className="mb-3 flex items-center gap-2 text-xs font-heading font-bold uppercase tracking-wider text-text-primary">
-                      <Store size={16} className="text-gold-400" />
-                      {t('event.inPersonPurchase', 'Buy In Person')}
-                    </div>
-                    <div className="space-y-2 text-sm text-text-secondary">
-                      <div className="font-semibold text-text-primary">{mainEvent.ticket_in_person_name}</div>
-                      {mainEvent.ticket_in_person_address && (
-                        <div className="flex items-start gap-2"><MapPin size={15} className="mt-0.5 shrink-0 text-gold-400" /><span>{mainEvent.ticket_in_person_address}</span></div>
-                      )}
-                      {mainEvent.ticket_in_person_phone && (
-                        <a href={`tel:${mainEvent.ticket_in_person_phone.replace(/[^+\d]/g, '')}`} className="flex items-center gap-2 hover:text-gold-300">
-                          <Phone size={15} className="shrink-0 text-gold-400" />{mainEvent.ticket_in_person_phone}
-                        </a>
-                      )}
-                    </div>
-                  </div>
-                )}
-
-                {canBuySpectatorTickets && (
-                  <div className="mt-8">
-                    <a
-                      href={ticketSalesUrl || undefined}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      onClick={() => trackTicketClick('details')}
-                      className="inline-flex min-h-14 w-full items-center justify-center gap-2 bg-gold-500 px-7 py-4 font-heading text-sm font-black uppercase tracking-wider text-navy-900 transition-colors hover:bg-gold-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-300 focus-visible:ring-offset-2 focus-visible:ring-offset-navy-900 sm:w-auto"
-                    >
-                      {t('event.buyOnlineGuamTime', 'Buy Tickets Online')}
-                      <ExternalLink size={16} />
-                    </a>
-                    <p className="mt-3 max-w-xl text-xs leading-relaxed text-text-muted">
-                      {t('event.ticketProviderNote', 'Availability, service fees, and checkout terms are controlled by the official ticket provider.')}
-                    </p>
-                  </div>
-                )}
-              </div>
-            </ScrollReveal>
-          </div>
-        </section>
-      )}
-
-      {/* Bento Grid Info */}
-      <section className="py-20 sm:py-28">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6">
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
-            {/* About — from admin description, spans full width */}
-            {hasMeaningfulText(eventDescription) && (
-            <ScrollReveal className="lg:col-span-3 md:col-span-2">
-              <div className="bg-surface/50 border border-white/5 px-8 py-6">
-                <p className="text-text-secondary text-sm sm:text-base leading-relaxed whitespace-pre-line">
-                  {eventDescription}
-                </p>
-              </div>
-            </ScrollReveal>
-            )}
-
-            {/* Schedule — spans 2 cols */}
-            <ScrollReveal className="lg:col-span-2">
-              <div className="bg-surface border border-white/5 p-8 h-full">
-                <div className="flex items-center gap-3 mb-6">
-                  <Clock size={20} className="text-gold-500" />
-                  <h3 className="font-heading font-bold text-xl uppercase tracking-wider">
-                    {t('event.schedule')}
-                  </h3>
-                </div>
-                {scheduleItems.length > 0 ? (
-                  <>
-                    <p className="text-text-secondary text-sm mb-6">{scheduleDescription}</p>
-                <div className="space-y-0">
-                  {scheduleItems.map((item, i) => (
-                    <div
-                      key={i}
-                      className="flex items-center gap-4 py-3 border-b border-white/5 last:border-0"
-                    >
-                      <span className="text-gold-500 font-heading font-bold text-sm w-24 shrink-0">
-                        {item.time}
-                      </span>
-                      <span className="text-text-primary text-sm">{item.event}</span>
-                    </div>
-                  ))}
-                </div>
-                  </>
-                ) : (
-                  <div className="border border-dashed border-white/10 px-4 py-5 text-sm text-text-muted">
-                    {scheduleDescription}
-                  </div>
-                )}
-              </div>
-            </ScrollReveal>
-
-            {/* Prize Pool / Trip Packages — only render when prize data exists */}
-            {!isClosed && (hasCashPrizes || hasTripPackages || prizePoolDisplay) && (
-            <ScrollReveal delay={0.1}>
-              <div className="bg-gradient-to-br from-gold-500/10 to-transparent border border-gold-500/20 p-8 h-full">
-                <Trophy size={24} className="text-gold-500 mb-4" />
-                {hasCashPrizes ? (
-                  <>
-                    {prizePoolDisplay && <div className="text-5xl font-heading font-black text-gold-500 mb-2">{prizePoolDisplay}</div>}
-                    <div className={`text-sm text-text-muted uppercase tracking-wider ${hasPrizeBreakdown ? 'mb-6' : ''}`}>{t('event.totalPrizePool')}</div>
-                  </>
-                ) : hasTripPackages ? (
-                  <>
-                    <div className="text-2xl sm:text-3xl font-heading font-black text-gold-500 mb-2">
-                      {eventPrizeTitle?.trim() || t('event.winYourWay', 'Win Your Way to Guam!')}
-                    </div>
-                    <div className={`text-sm text-text-secondary ${hasPrizeBreakdown ? 'mb-6' : ''}`}>
-                      {eventPrizeDescription?.trim()}
-                    </div>
-                  </>
-                ) : (
-                  <>
-                    {prizePoolDisplay && <div className="text-5xl font-heading font-black text-gold-500 mb-2">{prizePoolDisplay}</div>}
-                    <div className={`text-sm text-text-muted uppercase tracking-wider ${hasPrizeBreakdown ? 'mb-6' : ''}`}>{t('event.totalPrizePool')}</div>
-                  </>
-                )}
-                {hasPrizeBreakdown && (
-                  <div className="space-y-3 text-sm max-h-64 overflow-y-auto pr-2">
-                    {prizeBreakdown.map((item, i) => (
-                      <div key={i} className="flex justify-between gap-2 text-text-secondary">
-                        <span className="shrink">{item.division}</span>
-                        {item.prize && <span className="text-gold-400 font-semibold shrink-0">{item.prize}</span>}
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
-            </ScrollReveal>
-            )}
-
-            {/* Event poster / action photo */}
-            <ScrollReveal delay={0.12}>
-              <div className="relative overflow-hidden border border-white/5 h-full min-h-[250px]">
-                {eventPoster ? (
-                  // Show the whole poster: its bottom edge usually carries sponsors and ranking stars.
-                  <a
-                    href={eventPoster.src}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    aria-label={`${t('event.officialPoster', 'Official Poster')}: ${eventPoster.label}`}
-                    className="flex h-full flex-col bg-navy-900 transition-colors hover:bg-navy-800"
-                  >
-                    <div className="flex flex-1 items-center justify-center">
-                      <img
-                        src={eventPoster.src}
-                        alt={eventPoster.label}
-                        className="block w-full h-auto lg:max-h-[560px] object-contain"
-                      />
-                    </div>
-                    <div className="border-t border-white/5 px-4 py-3">
-                      <div className="text-xs text-gold-400 font-heading uppercase tracking-wider">{t('event.officialPoster', 'Official Poster')}</div>
-                      <div className="text-sm text-text-secondary">{eventPoster.label}</div>
-                    </div>
-                  </a>
-                ) : (
-                  <>
-                    <ImageWithShimmer
-                      src="/images/action-match-4.webp"
-                      alt="Marianas Open competition"
-                      className="w-full h-full object-cover"
-                    />
-                    <div className="absolute inset-0 bg-gradient-to-t from-navy-900/80 to-transparent" />
-                    <div className="absolute bottom-4 left-4 right-4">
-                      <div className="text-xs text-gold-400 font-heading uppercase tracking-wider">{t('event.pastEventLabel')}</div>
-                      <div className="text-sm text-text-secondary">{t('event.pastEventDesc')}</div>
-                    </div>
-                  </>
-                )}
-              </div>
-            </ScrollReveal>
-
-            {/* Venue + Map */}
-            <ScrollReveal delay={0.15} className="lg:col-span-2">
-              <div className="bg-surface border border-white/5 p-8 h-full">
-                <div className="flex items-center gap-3 mb-4">
-                  <MapPin size={20} className="text-gold-500" />
-                  <h3 className="font-heading font-bold text-xl uppercase tracking-wider">
-                    {mainEvent ? eventVenueName : t('event.venue')}
-                  </h3>
-                </div>
-                <p className="text-text-secondary text-sm mb-4">
-                  {mainEvent ? formatVenueAddress(mainEvent.venue_address, eventCity, eventCountry, { city: mainEvent.city, country: mainEvent.country }) : t('event.location')}
-                </p>
-                {displayVenueHighlights.length > 0 && (
-                  <div className={`grid grid-cols-1 gap-4 mb-4 ${displayVenueHighlights.length > 1 ? 'sm:grid-cols-2' : ''}`}>
-                    {displayVenueHighlights.map((highlight, idx) => (
-                      <div key={`${highlight.title}-${idx}`} className="bg-navy-900 border border-white/5 p-4 text-center">
-                    <Users size={20} className="text-gold-500 mx-auto mb-2" />
-                        <div className="text-sm text-text-primary font-medium">{highlight.title}</div>
-                        <div className="text-sm text-text-secondary">{highlight.description}</div>
-                  </div>
-                    ))}
-                  </div>
-                )}
-                <div className="relative overflow-hidden border border-white/5 aspect-[16/7]">
-                  <div className="absolute inset-0 bg-navy-800 flex flex-col items-center justify-center gap-3 z-0">
-                    <MapPin size={28} className="text-gold-500" />
-                    <p className="text-text-secondary text-sm">{mainEvent ? `${eventVenueName} · ${eventCity}, ${eventCountry}` : `${t('event.venue')} · ${t('event.location')}`}</p>
-                    <a
-                      href={mainEvent?.latitude && mainEvent?.longitude
-                        ? `https://maps.google.com/?q=${mainEvent.latitude},${mainEvent.longitude}`
-                        : `https://maps.google.com/?q=${encodeURIComponent(mainEvent
-                            ? (mainEvent.venue_address
-                                ? `${mainEvent.venue_address}, ${eventCity}, ${eventCountry}`
-                                : `${eventVenueName} ${eventCity} ${eventCountry}`)
-                            : 'UOG Calvo Fieldhouse Guam')}`
-                      }
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center gap-2 text-gold-500 text-xs font-heading font-semibold uppercase tracking-wider hover:text-gold-400 transition-colors"
-                    >
-                      {t('event.viewOnGoogleMaps')} <ExternalLink size={12} />
-                    </a>
-                  </div>
-                </div>
-              </div>
-            </ScrollReveal>
-          </div>
-        </div>
-      </section>
-
-      {/* Official Accommodation — dynamic from API (shown right after venue) */}
-      {activeAccommodations.length > 0 && (
-        <section className="relative py-16 sm:py-20 overflow-hidden">
-          {accommodationBackdrop && (
-            <div className="absolute inset-0 pointer-events-none">
-              <img src={accommodationBackdrop} alt="" className="w-full h-full object-cover opacity-[0.12]" />
-              <div className="absolute inset-0 bg-navy-900/70" />
-              <div className="absolute inset-0 bg-gradient-to-b from-transparent via-navy-900/60 to-navy-900" />
-            </div>
-          )}
-          <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6">
-            <ScrollReveal>
-              <div className="text-center mb-12">
-                <h2 className="text-2xl sm:text-4xl font-heading font-black uppercase mb-3">
-                  {t('event.officialAccommodation', 'Official Accommodation')}
-                </h2>
-                <p className="text-text-secondary text-sm max-w-lg mx-auto">
-                  {t('event.accommodationDesc', 'Special rates available for competing athletes')}
-                </p>
-              </div>
-            </ScrollReveal>
-
-            {activeAccommodations.length === 1 && accommodationImages.length > 0 ? (
-              <div className="grid grid-cols-1 lg:grid-cols-[0.95fr_1.05fr] gap-4 max-w-6xl mx-auto items-stretch">
-                <ScrollReveal>
-                  <div className="grid grid-cols-2 gap-4 h-full min-h-[420px]">
-                    <div className={`col-span-2 relative overflow-hidden border border-white/10 bg-navy-900 ${featuredAccommodationUsesLogo ? 'flex items-center justify-center p-12 sm:p-16' : ''}`}>
-                      <img
-                        src={accommodationImages[0]}
-                        alt=""
-                        className={featuredAccommodationUsesLogo
-                          ? 'relative z-10 w-full max-w-sm object-contain'
-                          : 'w-full h-full object-cover'}
-                      />
-                      {featuredAccommodationUsesLogo ? (
-                        <div className="absolute inset-0 bg-[radial-gradient(circle_at_center,rgba(201,153,53,0.12),transparent_62%)]" />
-                      ) : (
-                        <div className="absolute inset-0 bg-gradient-to-t from-navy-900/70 via-transparent to-transparent" />
-                      )}
-                    </div>
-                    {accommodationImages.slice(1, 3).map((src, index) => (
-                      <div key={src} className="relative overflow-hidden border border-white/10 bg-navy-900 min-h-[180px]">
-                        <img src={src} alt="" className="w-full h-full object-cover" />
-                        <div className="absolute inset-0 bg-gradient-to-t from-navy-900/50 via-transparent to-transparent" />
-                        <div className="absolute bottom-3 left-3 text-[10px] font-heading uppercase tracking-[0.28em] text-white/70">
-                          {index === 0 ? t('event.lobbyAndExterior', 'Lobby & Exterior') : t('event.roomAndAmenities', 'Room & Amenities')}
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                </ScrollReveal>
-
-                {activeAccommodations.map((acc) => {
-                  const contactEmails = splitCommaSeparated(acc.contact_email);
-
-                  return (
-                    <ScrollReveal key={acc.id} delay={0.05}>
-                      <div className="bg-surface/95 border border-gold-500/20 p-6 sm:p-8 h-full backdrop-blur-sm hover:border-gold-500/40 transition-colors duration-300">
-                        <Hotel size={24} className="text-gold-500 mb-4" />
-                        <h3 className="font-heading font-bold text-lg text-text-primary mb-2">{tf(acc, 'hotel_name')}</h3>
-
-                        {(tf(acc, 'description') || acc.description) && (
-                          <p className="text-text-secondary text-sm leading-relaxed whitespace-pre-line mb-4">{tf(acc, 'description')}</p>
-                        )}
-
-                        <div className="space-y-2 text-sm mb-6">
-                          {acc.room_types && (
-                            <div className="flex gap-2">
-                              <span className="text-text-muted shrink-0 w-24">{t('event.roomTypes', 'Rooms')}</span>
-                              <span className="text-text-secondary whitespace-pre-line">{tf(acc, 'room_types')}</span>
-                            </div>
-                          )}
-                          {acc.rate_info && (
-                            <div className="flex gap-2">
-                              <span className="text-text-muted shrink-0 w-24">{t('event.rates', 'Rates')}</span>
-                              <span className="text-gold-400 font-semibold whitespace-pre-line">{tf(acc, 'rate_info')}</span>
-                            </div>
-                          )}
-                          {acc.inclusions && (
-                            <div className="flex gap-2">
-                              <span className="text-text-muted shrink-0 w-24">{t('event.inclusions', 'Includes')}</span>
-                              <span className="text-text-secondary whitespace-pre-line">{tf(acc, 'inclusions')}</span>
-                            </div>
-                          )}
-                          {acc.check_in_date && acc.check_out_date && (
-                            <div className="flex gap-2">
-                              <span className="text-text-muted shrink-0 w-24">{t('event.dates', 'Dates')}</span>
-                              <span className="text-text-secondary">
-                                {new Date(acc.check_in_date + 'T00:00:00').toLocaleDateString(getDateLocale(i18n.language), { month: 'short', day: 'numeric' })}
-                                {' — '}
-                                {new Date(acc.check_out_date + 'T00:00:00').toLocaleDateString(getDateLocale(i18n.language), { month: 'short', day: 'numeric', year: 'numeric' })}
-                              </span>
-                            </div>
-                          )}
-                          {acc.booking_code && (
-                            <div className="flex gap-2">
-                              <span className="text-text-muted shrink-0 w-24">{t('event.promoCode', 'Code')}</span>
-                              <span className="font-mono text-gold-400 bg-gold-500/10 px-2 py-0.5">{acc.booking_code}</span>
-                            </div>
-                          )}
-                          {contactEmails.length > 0 && (
-                            <div className="flex gap-2">
-                              <span className="text-text-muted shrink-0 w-24">{t('event.bookingEmails', 'Email')}</span>
-                              <div className="space-y-1">
-                                {contactEmails.map((email) => (
-                                  <a
-                                    key={email}
-                                    href={`mailto:${email}`}
-                                    className="flex items-center gap-2 text-text-secondary hover:text-gold-400 transition-colors break-all"
-                                  >
-                                    <Mail size={14} className="text-gold-500 shrink-0" />
-                                    <span>{email}</span>
-                                  </a>
-                                ))}
-                              </div>
-                            </div>
-                          )}
-                          {acc.contact_phone && (
-                            <div className="flex gap-2">
-                              <span className="text-text-muted shrink-0 w-24">{t('event.bookingPhone', 'Phone')}</span>
-                              <a
-                                href={`tel:${acc.contact_phone.replace(/\s+/g, '')}`}
-                                className="flex items-center gap-2 text-text-secondary hover:text-gold-400 transition-colors"
-                              >
-                                <Phone size={14} className="text-gold-500 shrink-0" />
-                                <span>{acc.contact_phone}</span>
-                              </a>
-                            </div>
-                          )}
-                        </div>
-
-                        {acc.booking_url && (
-                          <a
-                            href={acc.booking_url}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="inline-flex items-center gap-2 px-5 py-2.5 bg-gold-500 text-navy-900 font-heading font-bold uppercase tracking-wider text-xs hover:bg-gold-400 transition-colors"
-                          >
-                            {t('event.bookNow', 'Book Now')}
-                            <ExternalLink size={12} />
-                          </a>
-                        )}
-                      </div>
-                    </ScrollReveal>
-                  );
-                })}
-              </div>
-            ) : (
-              <div className={`grid gap-4 ${activeAccommodations.length === 1 ? 'grid-cols-1 max-w-2xl mx-auto' : 'grid-cols-1 md:grid-cols-2'}`}>
-                {activeAccommodations.map((acc) => {
-                  const contactEmails = splitCommaSeparated(acc.contact_email);
-
-                  return (
-                    <ScrollReveal key={acc.id}>
-                      <div className="bg-surface border border-gold-500/20 p-6 sm:p-8 h-full hover:border-gold-500/40 transition-colors duration-300">
-                        <Hotel size={24} className="text-gold-500 mb-4" />
-                        <h3 className="font-heading font-bold text-lg text-text-primary mb-2">{tf(acc, 'hotel_name')}</h3>
-
-                        {(tf(acc, 'description') || acc.description) && (
-                          <p className="text-text-secondary text-sm leading-relaxed whitespace-pre-line mb-4">{tf(acc, 'description')}</p>
-                        )}
-
-                        <div className="space-y-2 text-sm mb-6">
-                          {acc.room_types && (
-                            <div className="flex gap-2">
-                              <span className="text-text-muted shrink-0 w-24">{t('event.roomTypes', 'Rooms')}</span>
-                              <span className="text-text-secondary whitespace-pre-line">{tf(acc, 'room_types')}</span>
-                            </div>
-                          )}
-                          {acc.rate_info && (
-                            <div className="flex gap-2">
-                              <span className="text-text-muted shrink-0 w-24">{t('event.rates', 'Rates')}</span>
-                              <span className="text-gold-400 font-semibold whitespace-pre-line">{tf(acc, 'rate_info')}</span>
-                            </div>
-                          )}
-                          {acc.inclusions && (
-                            <div className="flex gap-2">
-                              <span className="text-text-muted shrink-0 w-24">{t('event.inclusions', 'Includes')}</span>
-                              <span className="text-text-secondary whitespace-pre-line">{tf(acc, 'inclusions')}</span>
-                            </div>
-                          )}
-                          {acc.check_in_date && acc.check_out_date && (
-                            <div className="flex gap-2">
-                              <span className="text-text-muted shrink-0 w-24">{t('event.dates', 'Dates')}</span>
-                              <span className="text-text-secondary">
-                                {new Date(acc.check_in_date + 'T00:00:00').toLocaleDateString(getDateLocale(i18n.language), { month: 'short', day: 'numeric' })}
-                                {' — '}
-                                {new Date(acc.check_out_date + 'T00:00:00').toLocaleDateString(getDateLocale(i18n.language), { month: 'short', day: 'numeric', year: 'numeric' })}
-                              </span>
-                            </div>
-                          )}
-                          {acc.booking_code && (
-                            <div className="flex gap-2">
-                              <span className="text-text-muted shrink-0 w-24">{t('event.promoCode', 'Code')}</span>
-                              <span className="font-mono text-gold-400 bg-gold-500/10 px-2 py-0.5">{acc.booking_code}</span>
-                            </div>
-                          )}
-                          {contactEmails.length > 0 && (
-                            <div className="flex gap-2">
-                              <span className="text-text-muted shrink-0 w-24">{t('event.bookingEmails', 'Email')}</span>
-                              <div className="space-y-1">
-                                {contactEmails.map((email) => (
-                                  <a
-                                    key={email}
-                                    href={`mailto:${email}`}
-                                    className="flex items-center gap-2 text-text-secondary hover:text-gold-400 transition-colors break-all"
-                                  >
-                                    <Mail size={14} className="text-gold-500 shrink-0" />
-                                    <span>{email}</span>
-                                  </a>
-                                ))}
-                              </div>
-                            </div>
-                          )}
-                          {acc.contact_phone && (
-                            <div className="flex gap-2">
-                              <span className="text-text-muted shrink-0 w-24">{t('event.bookingPhone', 'Phone')}</span>
-                              <a
-                                href={`tel:${acc.contact_phone.replace(/\s+/g, '')}`}
-                                className="flex items-center gap-2 text-text-secondary hover:text-gold-400 transition-colors"
-                              >
-                                <Phone size={14} className="text-gold-500 shrink-0" />
-                                <span>{acc.contact_phone}</span>
-                              </a>
-                            </div>
-                          )}
-                        </div>
-
-                        {acc.booking_url && (
-                          <a
-                            href={acc.booking_url}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="inline-flex items-center gap-2 px-5 py-2.5 bg-gold-500 text-navy-900 font-heading font-bold uppercase tracking-wider text-xs hover:bg-gold-400 transition-colors"
-                          >
-                            {t('event.bookNow', 'Book Now')}
-                            <ExternalLink size={12} />
-                          </a>
-                        )}
-                      </div>
-                    </ScrollReveal>
-                  );
-                })}
-              </div>
-            )}
-          </div>
-        </section>
-      )}
-
-      {/* How to Register — only if steps or URL configured */}
-      {canShowRegistrationSection && (
-      <section className="py-16 sm:py-20 bg-surface">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6">
-          <ScrollReveal>
-            <div className="bg-surface border border-white/5 p-8">
-                <h3 className="font-heading font-bold text-xl uppercase tracking-wider mb-8">
-                  {t('event.howToRegister')}
-                </h3>
-                {displayRegistrationSteps.length > 0 && (
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-8">
-                    {displayRegistrationSteps.map((s) => (
-                      <div key={s.step} className="relative">
-                        <div className="flex items-start gap-4">
-                          <div className="shrink-0 w-14 h-14 flex items-center justify-center bg-gold-500/10 border border-gold-500/20">
-                            <span className="text-gold-500 font-heading font-black text-xl">{s.step}</span>
-                          </div>
-                          <div className="space-y-2">
-                            <h4 className="font-heading font-bold text-sm uppercase tracking-wider">{s.title}</h4>
-                            <p className="text-text-secondary text-sm leading-relaxed">{s.desc}</p>
-                            {s.url && (
-                              <a
-                                href={s.url}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="inline-flex items-center gap-1 text-xs text-gold-400 hover:text-gold-300 transition-colors"
-                              >
-                                {s.linkLabel || t('event.learnMoreLink', 'Learn more')}
-                                <ExternalLink size={12} />
-                              </a>
-                            )}
-                          </div>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                )}
-                {canShowRegistrationActions && (
-                  <div className={`${displayRegistrationSteps.length > 0 ? 'mt-8' : ''} flex flex-wrap gap-3`}>
-                    {registrationLinks.hasDirect ? (
-                      <>
-                        {registrationLinks.gi && (
-                          <a
-                            href={registrationLinks.gi}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="inline-flex items-center gap-2 px-6 py-3 bg-gold-500 text-navy-900 font-heading font-bold uppercase tracking-wider text-sm hover:bg-gold-400 transition-colors"
-                          >
-                            {t('home.registerNowGi', 'Register Now (Gi)')}
-                            <ExternalLink size={14} />
-                          </a>
-                        )}
-                        {registrationLinks.nogi && (
-                          <a
-                            href={registrationLinks.nogi}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="inline-flex items-center gap-2 px-6 py-3 border border-gold-500 text-gold-500 font-heading font-bold uppercase tracking-wider text-sm hover:bg-gold-500/10 transition-colors"
-                          >
-                            {t('home.registerNowNogi', 'Register Now (No-Gi)')}
-                            <ExternalLink size={14} />
-                          </a>
-                        )}
-                      </>
-                    ) : (
-                      <a
-                        href={registrationLinks.legacy}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex items-center gap-2 px-6 py-3 bg-gold-500 text-navy-900 font-heading font-bold uppercase tracking-wider text-sm hover:bg-gold-400 transition-colors"
-                      >
-                        {t('home.registerNow')}
-                        <ExternalLink size={14} />
-                      </a>
-                    )}
-                  </div>
-                )}
-            </div>
-          </ScrollReveal>
-        </div>
-      </section>
-      )}
-
-      {(registrationFeeSections.length > 0 || registrationInfoItems.length > 0) && (
-        <section className="py-16 sm:py-20">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6">
-            <div className="grid grid-cols-1 xl:grid-cols-[1.5fr_0.9fr] gap-4">
-              {registrationFeeSections.length > 0 && (
-                <ScrollReveal>
-                  <div className="bg-navy-900 border border-white/5 p-6 sm:p-8 h-full">
-                    <div className="flex items-center gap-3 mb-6">
-                      <Users size={20} className="text-gold-500" />
-                      <h3 className="font-heading font-bold text-xl uppercase tracking-wider">
-                        {t('event.registrationFees', 'Registration Fees')}
-                      </h3>
-                    </div>
-                    <div className="space-y-6">
-                      {registrationFeeSections.map((section) => (
-                        <div key={section.title}>
-                          <h4 className="font-heading text-sm font-bold uppercase tracking-[0.24em] text-gold-400 mb-3">
-                            {section.title}
-                          </h4>
-                          {/* Phones: one row per fee so the deadline, option, and price stay together. */}
-                          <ul className="sm:hidden border border-white/5 divide-y divide-white/5">
-                            {(section.rows ?? []).map((row, index) => (
-                              <li key={`${section.title}-${row.deadline}-${index}-mobile`} className="flex items-start justify-between gap-4 px-4 py-3">
-                                <div className="min-w-0">
-                                  <div className="text-sm text-text-primary">{row.deadline}</div>
-                                  <div className="text-xs text-text-secondary mt-0.5">{row.option}</div>
-                                </div>
-                                <div className="text-gold-400 font-semibold whitespace-nowrap">{row.fee}</div>
-                              </li>
-                            ))}
-                          </ul>
-                          <div className="hidden sm:block overflow-x-auto border border-white/5">
-                            <table className="w-full text-left text-sm">
-                              <thead className="bg-white/[0.03]">
-                                <tr>
-                                  <th className="px-4 py-3 font-heading uppercase tracking-[0.2em] text-[11px] text-text-muted">
-                                    {t('event.deadline', 'Deadline')}
-                                  </th>
-                                  <th className="px-4 py-3 font-heading uppercase tracking-[0.2em] text-[11px] text-text-muted">
-                                    {t('event.fee', 'Fee')}
-                                  </th>
-                                  <th className="px-4 py-3 font-heading uppercase tracking-[0.2em] text-[11px] text-text-muted">
-                                    {t('event.divisionOption', 'Division Option')}
-                                  </th>
-                                </tr>
-                              </thead>
-                              <tbody>
-                                {(section.rows ?? []).map((row, index) => (
-                                  <tr key={`${section.title}-${row.deadline}-${index}`} className="border-t border-white/5">
-                                    <td className="px-4 py-3 text-text-secondary">{row.deadline}</td>
-                                    <td className="px-4 py-3 text-gold-400 font-semibold whitespace-nowrap">{row.fee}</td>
-                                    <td className="px-4 py-3 text-text-secondary">{row.option}</td>
-                                  </tr>
-                                ))}
-                              </tbody>
-                            </table>
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                </ScrollReveal>
-              )}
-
-              {registrationInfoItems.length > 0 && (
-                <ScrollReveal delay={0.05}>
-                  <div className="bg-surface border border-gold-500/15 p-6 sm:p-8 h-full">
-                    <div className="flex items-center gap-3 mb-6">
-                      <Calendar size={20} className="text-gold-500" />
-                      <h3 className="font-heading font-bold text-xl uppercase tracking-wider">
-                        {t('event.importantRegistrationInfo', 'Important Registration Info')}
-                      </h3>
-                    </div>
-                    <div className="space-y-3">
-                      {registrationInfoItems.map((item) => (
-                        <div key={`${item.label}-${item.value}`} className="border border-white/5 bg-white/[0.02] px-4 py-3">
-                          <div className="text-[11px] font-heading uppercase tracking-[0.22em] text-gold-400 mb-1">
-                            {item.label}
-                          </div>
-                          <div className="text-sm text-text-secondary whitespace-pre-line">
-                            {item.value}
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                </ScrollReveal>
-              )}
-            </div>
-                </div>
-        </section>
-      )}
-
-      {/* Travel Information */}
-      {shouldShowTravelSection && (
-        <section className="py-20 sm:py-28">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6">
-            <ScrollReveal>
-              <div className="text-center mb-16">
-                <h2 className="text-3xl sm:text-5xl font-heading font-black uppercase mb-4">
-                  {t('event.travelTitle')}
-                </h2>
-                {travelDescription && (
-                  <p className="text-text-secondary text-lg max-w-2xl mx-auto">
-                    {travelDescription}
+                      : t('event.ticketSalesClosed', 'Ticket Sales Closed')}</SectionTitle>
+                  <p className="mt-4 max-w-2xl text-lg">
+                    {ticketSalesAreActive
+                      ? t('event.ticketIntro', 'Purchase spectator admission online or in person. Competitors should use the separate ASJJF registration links.')
+                      : ticketSalesStatus === 'sold_out'
+                        ? t('event.ticketsSoldOutDescription', 'Spectator tickets for this event are sold out. Competitor registration is separate.')
+                        : t('event.ticketSalesClosedDescription', 'Spectator ticket sales for this event are closed. Competitor registration is separate.')}
                   </p>
+                  {ticketSalesAreActive && ticketOptions.length > 0 && (
+                    <table className="mt-7 w-full text-left">
+                      <thead><tr className="border-b-2 border-ink align-bottom leading-tight">
+                        <th className="py-2 pr-3">{t('event.admissionOption', 'Admission')}</th>
+                        <th className="w-24 py-2 text-right">{t('event.earlyBird', 'Early Bird')}</th>
+                        <th className="w-24 py-2 text-right">{t('event.atTheDoor', 'At the Door')}</th>
+                      </tr></thead>
+                      <tbody>{ticketOptions.map((option, index) => (
+                        <tr key={`${option.label}-${index}`} className="border-b border-ink/25">
+                          <td className="py-3 pr-3"><span className="block text-lg leading-snug font-extrabold">{option.label}</span>{option.description && <span className="block leading-snug">{option.description}</span>}</td>
+                          <td className="text-right text-2xl font-extrabold">{formatTicketPrice(option.early_bird_price, i18n.language)}</td>
+                          <td className="text-right text-xl font-bold">{formatTicketPrice(option.regular_price, i18n.language)}</td>
+                        </tr>
+                      ))}</tbody>
+                    </table>
+                  )}
+                  {ticketSalesAreActive && (
+                    <p className="mt-4 font-bold">
+                      {mainEvent.ticket_early_bird_ends_on
+                        ? t('event.earlyBirdDeadline', {
+                            date: new Date(`${mainEvent.ticket_early_bird_ends_on}T00:00:00`).toLocaleDateString(getDateLocale(i18n.language), { month: 'long', day: 'numeric', year: 'numeric' }),
+                            defaultValue: 'Early-bird pricing ends {{date}}.',
+                          })
+                        : t('event.earlyBirdLimited', 'Early-bird pricing is available for a limited time.')}
+                    </p>
+                  )}
+                  {canBuySpectatorTickets && (
+                    <div className="mt-6">
+                      <a href={ticketSalesUrl || undefined} target="_blank" rel="noopener noreferrer" onClick={() => trackTicketClick('details')} className="btn btn-ink w-full sm:w-auto">{t('event.buyOnlineGuamTime', 'Buy Tickets Online')}<ArrowUpRight size={18} aria-hidden="true" /></a>
+                      <p className="mt-3 max-w-xl text-[0.9375rem]">{t('event.ticketProviderNote', 'Availability, service fees, and checkout terms are controlled by the official ticket provider.')}</p>
+                    </div>
+                  )}
+                  {ticketSalesAreActive && mainEvent.ticket_in_person_name && (
+                    <div className="mt-7 border-t-2 border-ink pt-3">
+                      <h3 className="font-extrabold">{t('event.inPersonPurchase', 'Buy In Person')}</h3>
+                      <p className="mt-1 text-lg font-bold">{mainEvent.ticket_in_person_name}</p>
+                      {mainEvent.ticket_in_person_address && <p>{mainEvent.ticket_in_person_address}</p>}
+                      {mainEvent.ticket_in_person_phone && <a href={`tel:${mainEvent.ticket_in_person_phone.replace(/[^+\d]/g, '')}`} className="textlink">{mainEvent.ticket_in_person_phone}</a>}
+                    </div>
+                  )}
+                </div>
+                {ticketSalesAreActive && ticketFlyer && (
+                  <img src={ticketFlyer.src} srcSet={ticketFlyer.srcSet} sizes="(min-width: 1024px) 40vw, 100vw" width="1081" height="1351" loading="lazy" decoding="async" alt={t('event.ticketFlyerAlt', { eventName, defaultValue: `Official ${eventName} spectator ticket sales flyer` })} className="h-auto w-full" />
                 )}
               </div>
-            </ScrollReveal>
+            </section>
+          )}
 
-            <div className={`grid grid-cols-1 gap-3 ${(displayTravelItems.length > 0 || displayVisaItems.length > 0 || activeAccommodations.length > 0) ? 'md:grid-cols-2' : ''}`}>
-              {displayTravelItems.map((item, index) => (
-                <ScrollReveal
-                  key={item.key || `${item.title}-${index}`}
-                  delay={index * 0.05}
-                  className={item.kind === 'offer' ? 'md:col-span-2' : undefined}
-                >
-                  <TravelItemCard
-                    item={item}
-                    onCodeCopied={trackTravelCodeCopy}
-                    onLinkClicked={trackTravelLinkClick}
-                  />
-                </ScrollReveal>
-              ))}
+          {hasPrizes && (
+            <section className="on-ink band">
+              <div className="wrap grid gap-x-16 gap-y-8 lg:grid-cols-2">
+                <div>
+                  <h2 className="display text-[clamp(2.25rem,1.4rem+4vw,5rem)] text-line">{hasCashPrizes || prizePoolDisplay ? (prizePoolDisplay || t('event.totalPrizePool')) : eventPrizeTitle?.trim() || t('event.winYourWay', 'Win Your Way to Guam!')}</h2>
+                  {(hasCashPrizes || prizePoolDisplay) && prizePoolDisplay && <p className="mt-2 text-xl font-bold">{t('event.totalPrizePool')}</p>}
+                  {!hasCashPrizes && hasTripPackages && eventPrizeDescription?.trim() && <p className="mt-4 max-w-xl text-lg text-mist">{eventPrizeDescription.trim()}</p>}
+                </div>
+                {hasPrizeBreakdown && (
+                  <ul className="border-t-2 border-line">{prizeBreakdown.map((item, i) => (
+                    <li key={i} className="flex justify-between gap-5 border-b border-ink-3 py-3"><span>{item.division}</span>{item.prize && <strong className="shrink-0">{item.prize}</strong>}</li>
+                  ))}</ul>
+                )}
+              </div>
+            </section>
+          )}
 
-              {displayVisaItems.length > 0 && (
-                <ScrollReveal delay={displayTravelItems.length * 0.05}>
-                  <div className="bg-navy-900 border border-white/5 p-8 h-full hover:border-gold-500/20 transition-colors duration-300">
-                    <FileCheck size={24} className="text-gold-500 mb-4" />
-                    <h3 className="font-heading font-bold text-lg mb-3">{t('event.visa')}</h3>
-                    {visaDescription && (
-                      <p className="text-text-secondary text-sm leading-relaxed mb-4">{visaDescription}</p>
-                    )}
-                    <div className="space-y-2 text-sm text-text-muted">
-                      {displayVisaItems.map((item, index) => (
-                        <div key={`${item.title}-${index}`} className="bg-navy-800 p-3 border border-white/5">
-                          <div className="font-heading font-semibold text-gold-400 text-xs uppercase tracking-wider mb-1">{item.title}</div>
-                          <div className="text-text-secondary text-xs">{item.description}</div>
-                        </div>
-                      ))}
+          <section className="on-tape band">
+            <div className="wrap grid gap-x-16 gap-y-14 lg:grid-cols-2">
+              <div>
+                <SectionTitle>{t('event.schedule')}</SectionTitle>
+                <p className="mt-4 max-w-xl text-lg text-slate">{scheduleDescription}</p>
+                {scheduleItems.length > 0 && (
+                  <ol className="mt-6 border-t-2 border-ink">{scheduleItems.map((item, i) => (
+                    <li key={i} className="grid grid-cols-[6.5rem_1fr] gap-4 border-b border-seam py-3"><strong className="tabular-nums">{item.time}</strong><span>{item.event}</span></li>
+                  ))}</ol>
+                )}
+              </div>
+              <div>
+                <h2 className="text-2xl leading-tight font-extrabold lg:text-3xl">{eventVenueName}</h2>
+                <p className="mt-3 text-lg text-slate">{formatVenueAddress(mainEvent.venue_address, eventCity, eventCountry, { city: mainEvent.city, country: mainEvent.country })}</p>
+                <a href={mapUrl} target="_blank" rel="noopener noreferrer" className="btn btn-ink mt-5">{t('event.viewOnGoogleMaps')}<ArrowUpRight size={18} aria-hidden="true" /></a>
+                {venueHighlights.length > 0 && (
+                  <dl className="mt-8 border-t-2 border-ink">{venueHighlights.map((highlight, i) => <Fact key={`${highlight.title}-${i}`} label={highlight.title}>{highlight.description}</Fact>)}</dl>
+                )}
+              </div>
+            </div>
+          </section>
+
+          {activeAccommodations.length > 0 && (
+            <section className="on-gi band">
+              <div className="wrap">
+                <SectionTitle>{t('event.officialAccommodation', 'Official Accommodation')}</SectionTitle>
+                <p className="mt-4 text-lg text-slate">{t('event.accommodationDesc', 'Special rates available for competing athletes')}</p>
+                <div className="mt-9 space-y-14">{activeAccommodations.map(hotel => <Hotel key={hotel.id} hotel={hotel} />)}</div>
+              </div>
+            </section>
+          )}
+
+          {shouldShowTravelSection && (hasMeaningfulText(travelDescription) || displayTravelItems.length > 0 || displayVisaItems.length > 0 || hasMeaningfulText(visaDescription)) && (
+            <section className="on-gi band">
+              <div className="wrap">
+                <SectionTitle>{t('event.travelTitle')}</SectionTitle>
+                {travelDescription && <p className="mt-4 max-w-2xl text-lg text-slate">{travelDescription}</p>}
+                <div className="mt-9 grid gap-x-14 gap-y-9 md:grid-cols-2">
+                  {displayTravelItems.map((item, index) => <TravelItemCard key={item.key || `${item.title}-${index}`} item={item} onCodeCopied={trackTravelCodeCopy} onLinkClicked={trackTravelLinkClick} />)}
+                  {(displayVisaItems.length > 0 || visaDescription) && (
+                    <div className="border-t-2 border-ink pt-4">
+                      <h3 className="text-xl font-extrabold">{t('event.visa')}</h3>
+                      {visaDescription && <p className="mt-2 text-slate">{visaDescription}</p>}
+                      <dl className="mt-2">{displayVisaItems.map((item, index) => <Fact key={`${item.title}-${index}`} label={item.title}>{item.description}</Fact>)}</dl>
                     </div>
-                  </div>
-                </ScrollReveal>
-              )}
-            </div>
-        </div>
-      </section>
-      )}
+                  )}
+                </div>
+              </div>
+            </section>
+          )}
 
+          {gallerySection}
+        </>}
+
+        {(sponsorPlacements.length > 0 || placementsError) && (
+          <section className="on-gi band">
+            <div className="wrap">
+              <SectionTitle className="mb-9">{t('home.sponsorsSectionHeading')}</SectionTitle>
+              {placementsError && <SponsorPlacementsError retry={retryPlacements} />}
+              <SponsorTiers placements={sponsorPlacements} event />
+            </div>
+          </section>
+        )}
+
+        <section className="on-tape py-10">
+          <div className="wrap flex flex-wrap items-center justify-between gap-5">
+            <h2 className="text-xl font-extrabold">{t('event.shareTitle')}</h2>
+            <div className="flex flex-wrap items-center gap-2"><SocialShare url={shareUrl} shareText={shareText} /><QRShare /></div>
+          </div>
+        </section>
       </>}
-
-      {!isClosed && gallerySection}
-
-      {(sponsorPlacements.length > 0 || placementsError) && <section className="border-y border-white/5 bg-navy-900/60 px-4 py-14">
-        <div className="mx-auto max-w-7xl">
-          {placementsError && <SponsorPlacementsError retry={retryPlacements} />}
-          <SponsorTiers placements={sponsorPlacements} event />
-        </div>
-      </section>}
-
-      {/* Share */}
-      <section className="py-16">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 text-center">
-          <ScrollReveal>
-            <div className="flex items-center justify-center gap-2 mb-6">
-              <Share2 size={16} className="text-text-muted" />
-              <h3 className="font-heading font-bold text-sm uppercase tracking-[0.3em] text-text-muted">
-                {t('event.shareTitle')}
-              </h3>
-            </div>
-            <div className="flex flex-wrap items-center justify-center gap-3">
-              {['Facebook', 'Twitter', 'LINE', 'KakaoTalk'].map((platform) => (
-                <ShareButton key={platform} platform={platform} onClick={() => handleShare(platform)} />
-              ))}
-            </div>
-            <div className="mt-6 flex items-center justify-center gap-4">
-              <SocialShare shareText={t('share.defaultText')} />
-              <QRShare />
-            </div>
-          </ScrollReveal>
-        </div>
-      </section>
-    </div>
     </>
   );
 }

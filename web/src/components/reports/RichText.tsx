@@ -12,7 +12,7 @@ export default function RichText({ text, className = '' }: { text: string | null
         <ul key={index} className="space-y-2 pl-1">
           {block.items.map((item, itemIndex) => (
             <li key={itemIndex} className="flex gap-3">
-              <span aria-hidden="true" className="mt-[0.6em] h-1.5 w-1.5 shrink-0 rotate-45 bg-gold-500/80" />
+              <span aria-hidden="true" className="mt-[0.7em] h-0.5 w-4 shrink-0 bg-mat" />
               <span>{item}</span>
             </li>
           ))}

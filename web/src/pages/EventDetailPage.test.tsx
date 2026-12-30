@@ -7,6 +7,7 @@ import { EventsProvider } from '../contexts/EventsContext'
 import { api, type Event } from '../services/api'
 
 vi.mock('../services/api', () => ({ api: {
+  getSiteContents: vi.fn(async () => ({})),
   getEvents: vi.fn(),
   getSponsorPlacements: vi.fn(async () => ({ sponsor_placements: [] })),
   getEventResultsSummary: vi.fn(async () => ({ total_results: 0 })),
@@ -17,7 +18,6 @@ vi.mock('../hooks/useApi', async () => {
 })
 vi.mock('../hooks/useSiteImages', () => ({ useSiteImages: () => ({ images: [] }), getImageUrl: vi.fn() }))
 vi.mock('../hooks/useTranslatedField', () => ({ useTranslatedField: () => ({ tf: vi.fn(), tfa: vi.fn(() => []) }) }))
-vi.mock('../components/ScrollReveal', () => ({ default: ({ children }: { children: React.ReactNode }) => <>{children}</> }))
 vi.mock('../providers/PostHogProvider', () => ({ usePostHog: () => null }))
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key, i18n: { language: 'en' } }) }))
 afterEach(() => { cleanup(); vi.useRealTimers() })

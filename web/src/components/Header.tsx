@@ -1,7 +1,7 @@
 import { useState, useEffect, useLayoutEffect, useRef } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { Menu, X, Shield, Search, ChevronDown } from 'lucide-react';
+import { Menu, X, Search, ChevronDown } from 'lucide-react';
 import LanguageSwitcher from './LanguageSwitcher';
 import GlobalSearch from './GlobalSearch';
 import { useOrg } from '../contexts/OrganizationContext';
@@ -39,29 +39,25 @@ function DesktopDropdown({ item, pathname }: { item: NavDropdown; pathname: stri
   return (
     <div ref={ref} className="relative" onMouseEnter={enter} onMouseLeave={leave}>
       <button
-        onClick={() => setOpen(o => !o)}
+        type="button"
+        onClick={event => setOpen(shown => event.detail === 0 ? !shown : true) /* pointing already opened it, so a mouse click must not close it */}
         aria-expanded={open}
         onKeyDown={e => { if (e.key === 'Escape') setOpen(false); }}
-        className={`flex items-center gap-1 text-sm font-medium tracking-wide transition-colors duration-200 ${
-          isActive ? 'text-gold-500' : 'text-text-secondary hover:text-text-primary'
-        }`}
+        className={`nav-link ${isActive ? 'nav-link-current' : ''}`}
       >
         {item.label}
-        <ChevronDown className={`w-3.5 h-3.5 transition-transform duration-200 ${open ? 'rotate-180' : ''}`} />
+        <ChevronDown aria-hidden="true" className={`size-4 transition-transform duration-150 ${open ? 'rotate-180' : ''}`} />
       </button>
       {open && (
-        <div className="absolute top-full left-1/2 -translate-x-1/2 pt-2 z-50">
-          <div className="min-w-[190px] border border-white/10 bg-navy-900/95 py-1 shadow-xl backdrop-blur-xl">
+        <div className="absolute top-full left-0 z-50 pt-1">
+          <div className="min-w-56 rounded-b bg-white py-2 text-ink shadow-[0_18px_40px_rgb(11_18_51/0.35)]">
             {item.children.map(child => (
               <Link
                 key={child.to}
                 to={child.to}
                 onClick={() => setOpen(false)}
-                className={`block whitespace-nowrap px-4 py-2 text-sm transition-colors ${
-                  pathname === child.to
-                    ? 'text-gold-500 bg-white/5'
-                    : 'text-text-secondary hover:text-text-primary hover:bg-white/5'
-                }`}
+                aria-current={pathname === child.to ? 'page' : undefined}
+                className="flex min-h-11 items-center px-5 py-2 text-base font-semibold whitespace-nowrap hover:bg-tape aria-[current=page]:bg-line"
               >
                 {child.label}
               </Link>
@@ -130,7 +126,6 @@ export default function Header() {
   ];
 
   const navItems: NavItem[] = [
-    { to: '/', label: t('nav.home') },
     {
       label: t('nav.events'),
       children: eventLinks,
@@ -184,113 +179,81 @@ export default function Header() {
 
   return (
     <>
-    <header className="fixed top-0 left-0 right-0 z-50 bg-navy-900/80 backdrop-blur-xl border-b border-white/5">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6">
-        <div className="flex items-center justify-between h-16">
-          {/* Logo */}
-          <Link to="/" className="flex items-center gap-3 shrink-0">
-            <img src={logoSrc} alt={org.name} className="h-10 w-10 object-contain" />
-            <div className="hidden sm:block">
-              <span className="text-sm font-bold tracking-wider text-text-primary font-heading uppercase">
-                {org.name}
-              </span>
-            </div>
+      <header className="on-ink sticky top-0 z-50">
+        <div className="wrap flex h-16 items-center justify-between gap-3 lg:h-[4.5rem]">
+          <Link to="/" className="flex min-h-11 min-w-0 items-center gap-3">
+            <img src={logoSrc} alt="" width={44} height={44} className="size-11 shrink-0 object-contain" />
+            <span className="display line-clamp-2 max-w-[8.5em] text-[1.0625rem] lg:max-w-none lg:text-xl">{org.name}</span>
           </Link>
 
-          {/* Desktop Nav */}
-          <nav className="hidden lg:flex items-center gap-6">
-            {/* Hidden items are left out rather than kept as invisible placeholders, which left uneven gaps. */}
+          <nav className="hidden items-center gap-1 lg:flex">
             {navItems.filter(item => isDropdown(item) || !item.hidden).map((item, i) =>
               isDropdown(item) ? (
                 <DesktopDropdown key={i} item={item} pathname={location.pathname} />
               ) : (
-                <Link
-                  key={item.to}
-                  to={item.to}
-                  className={`text-sm font-medium tracking-wide transition-colors duration-200 ${
-                    isCurrent(item.to)
-                      ? 'text-gold-500'
-                      : 'text-text-secondary hover:text-text-primary'
-                  }`}
-                >
+                <Link key={item.to} to={item.to} aria-current={isCurrent(item.to) ? 'page' : undefined} className={`nav-link ${isCurrent(item.to) ? 'nav-link-current' : ''}`}>
                   {item.label}
                 </Link>
               )
             )}
           </nav>
 
-          <div className="flex items-center gap-1.5">
+          <div className="flex shrink-0 items-center">
             <button
+              type="button"
               onClick={() => { setMobileOpen(false); setSearchOpen(true); }}
-              className="text-text-secondary hover:text-text-primary transition-colors min-h-11 min-w-11 flex items-center justify-center p-2 rounded-lg hover:bg-white/5"
+              className="flex size-11 items-center justify-center rounded hover:bg-ink-3"
               aria-label={t('search.title')}
             >
-              <Search className="w-5 h-5" />
+              <Search className="size-[1.375rem]" aria-hidden="true" />
             </button>
-            <Link
-              to="/admin"
-              className="hidden lg:flex text-text-muted hover:text-text-primary transition-colors min-h-11 min-w-11 flex items-center justify-center p-2 rounded-lg hover:bg-white/5"
-              aria-label={t('nav.admin')}
-            >
-              <Shield className="w-4 h-4" />
-            </Link>
             <LanguageSwitcher />
             <button
+              type="button"
               ref={menuButtonRef}
-              className="pressable lg:hidden text-text-primary min-h-11 min-w-11 flex items-center justify-center p-2"
+              className="-mr-2 flex size-11 items-center justify-center lg:hidden"
               aria-expanded={mobileOpen}
               aria-controls="mobile-navigation"
               onClick={() => setMobileOpen(!mobileOpen)}
               aria-label={t('nav.toggleMenu', 'Toggle menu')}
             >
-              {mobileOpen ? <X size={24} /> : <Menu size={24} />}
+              {mobileOpen ? <X size={26} aria-hidden="true" /> : <Menu size={26} aria-hidden="true" />}
             </button>
           </div>
         </div>
-      </div>
+        <GlobalSearch open={searchOpen} onClose={() => setSearchOpen(false)} />
+      </header>
 
-      <GlobalSearch open={searchOpen} onClose={() => setSearchOpen(false)} />
-    </header>
-
-    {/* Mobile Nav */}
-    {mobileOpen && (
-      <div
-        className="fixed inset-0 top-16 z-50 lg:hidden"
-        onClick={() => setMobileOpen(false)}
-      >
-        <div className="absolute inset-0 bg-black/40" />
-        <nav
-          id="mobile-navigation"
-          aria-label={t('nav.toggleMenu')}
-          className="relative bg-navy-900/95 backdrop-blur-xl border-t border-white/5 px-4 py-3 max-h-[calc(100dvh-4rem)] overflow-y-auto"
-          onClick={e => e.stopPropagation()}
-        >
-          {mobileGroups.map((group, gi) => (
-            <div key={gi} className={gi > 0 ? 'border-t border-white/5 mt-2 pt-2' : ''}>
-              {group.heading && (
-                <div className="px-4 py-1.5 text-xs font-semibold uppercase tracking-wider text-text-muted">
-                  {group.heading}
+      {mobileOpen && (
+        <div className="fixed inset-0 top-16 z-50 lg:hidden" onClick={() => setMobileOpen(false)}>
+          <div className="absolute inset-0 bg-ink/60" />
+          <nav
+            id="mobile-navigation"
+            aria-label={t('nav.toggleMenu')}
+            className="on-ink relative max-h-[calc(100dvh-4rem)] overflow-y-auto overscroll-contain pb-6"
+            onClick={e => e.stopPropagation()}
+          >
+            {mobileGroups.map((group, gi) => (
+              <div key={gi} className="wrap border-t border-ink-3 py-3">
+                {group.heading && <p className="pt-1 text-[0.9375rem] font-semibold text-mist">{group.heading}</p>}
+                <div className={group.heading ? '' : 'grid grid-cols-2 gap-x-4'}>
+                  {group.links.map(link => (
+                    <Link
+                      key={link.to}
+                      to={link.to}
+                      onClick={() => setMobileOpen(false)}
+                      aria-current={isCurrent(link.to) ? 'page' : undefined}
+                      className={`flex min-h-12 items-center font-bold ${group.heading ? 'text-[1.375rem]' : 'text-lg'} aria-[current=page]:text-line`}
+                    >
+                      {link.label}
+                    </Link>
+                  ))}
                 </div>
-              )}
-              {group.links.map((link) => (
-                <Link
-                  key={link.to}
-                  to={link.to}
-                  onClick={() => setMobileOpen(false)}
-                  className={`block min-h-11 py-2.5 px-4 rounded-md text-sm font-medium transition-colors ${
-                    isCurrent(link.to)
-                      ? 'text-gold-500 bg-white/5'
-                      : 'text-text-secondary hover:text-text-primary hover:bg-white/5'
-                  }`}
-                >
-                  {link.label}
-                </Link>
-              ))}
-            </div>
-          ))}
-        </nav>
-      </div>
-    )}
+              </div>
+            ))}
+          </nav>
+        </div>
+      )}
     </>
   );
 }

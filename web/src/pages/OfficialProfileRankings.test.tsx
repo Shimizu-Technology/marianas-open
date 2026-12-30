@@ -13,7 +13,7 @@ import type { CompetitorDetail, AcademyDetail } from '../services/api';
 import type { OfficialStandings } from '../services/officialRankingsApi';
 
 vi.mock('../components/SEO', () => ({ default: () => null }));
-vi.mock('../services/api', () => ({ api: { getCompetitor: vi.fn(), getCompetitorProfile: vi.fn(), getAcademy: vi.fn() } }));
+vi.mock('../services/api', () => ({ api: { getCompetitor: vi.fn(), getCompetitorProfile: vi.fn(), getAcademy: vi.fn(), getSiteContents: vi.fn(async () => ({})) } }));
 vi.mock('../services/officialRankingsApi', () => ({ officialRankingsApi: { getStandings: vi.fn() } }));
 const i18n = createInstance();
 await i18n.init({ lng: 'en', resources: { en: { translation: en } }, interpolation: { escapeValue: false } });

@@ -906,5 +906,18 @@
     "allReports": "全部賽季報告",
     "homeEyebrow": "賽季回顧",
     "homeTitle": "{{year}}賽季回顧"
+  },
+  "site": {
+    "heroAlt": "2026關島馬里亞納公開賽賽後，一位黑帶選手張開雙臂怒吼。",
+    "flagsAlt": "2026關島馬里亞納公開賽上，一位選手在各國國旗中手持巴西國旗。",
+    "placings": "登上頒獎台次數",
+    "goldsByBelt": "各腰帶金牌數",
+    "feeNow": "目前費用",
+    "feeEnded": "已截止",
+    "loadProblem": "無法載入此頁面，請重試。",
+    "athleteTotal": "賽事成績中共有 {{formatted}} 位運動員",
+    "eventCount_one": "{{count}} 場賽事",
+    "eventCount_other": "{{count}} 場賽事",
+    "registrationClosed": "報名已截止"
   }
 }

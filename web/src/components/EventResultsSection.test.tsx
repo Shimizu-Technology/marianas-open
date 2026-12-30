@@ -5,7 +5,6 @@ import { api } from '../services/api';
 import EventResultsSection from './EventResultsSection';
 
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
-vi.mock('./ScrollReveal', () => ({ default: ({ children }: PropsWithChildren) => createElement('div', null, children) }));
 vi.mock('framer-motion', () => ({ useReducedMotion: () => true, motion: { div: ({ children }: PropsWithChildren) => createElement('div', null, children) }, AnimatePresence: ({ children }: PropsWithChildren) => children }));
 afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 

@@ -906,5 +906,18 @@
     "allReports": "Lahat ng ulat ng season",
     "homeEyebrow": "Pagbabalik-tanaw sa season",
     "homeTitle": "Pagbabalik-tanaw sa season {{year}}"
+  },
+  "site": {
+    "heroAlt": "Isang black belt na sumisigaw habang nakabuka ang mga braso pagkatapos ng laban sa Guam Marianas Open 2026.",
+    "flagsAlt": "Isang atletang may hawak ng bandila ng Brazil sa gitna ng mga pambansang bandila sa Guam Marianas Open 2026.",
+    "placings": "Mga puwesto sa podium",
+    "goldsByBelt": "Mga gintong medalya ayon sa belt",
+    "feeNow": "Kasalukuyang bayad",
+    "feeEnded": "Tapos na",
+    "loadProblem": "Hindi ma-load ang pahinang ito. Pakisubukang muli.",
+    "athleteTotal": "{{formatted}} atleta mula sa mga resulta ng torneo",
+    "eventCount_one": "{{count}} kaganapan",
+    "eventCount_other": "{{count}} kaganapan",
+    "registrationClosed": "Sarado na ang rehistrasyon"
   }
 }

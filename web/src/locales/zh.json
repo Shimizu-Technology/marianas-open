@@ -906,5 +906,18 @@
     "allReports": "全部赛季报告",
     "homeEyebrow": "赛季回顾",
     "homeTitle": "{{year}}赛季回顾"
+  },
+  "site": {
+    "heroAlt": "2026关岛马里亚纳公开赛赛后，一位黑带选手张开双臂怒吼。",
+    "flagsAlt": "2026关岛马里亚纳公开赛上，一位选手在各国国旗中手持巴西国旗。",
+    "placings": "登上领奖台次数",
+    "goldsByBelt": "各腰带金牌数",
+    "feeNow": "当前费用",
+    "feeEnded": "已截止",
+    "loadProblem": "无法加载此页面，请重试。",
+    "athleteTotal": "赛事成绩中共有 {{formatted}} 位运动员",
+    "eventCount_one": "{{count}} 场赛事",
+    "eventCount_other": "{{count}} 场赛事",
+    "registrationClosed": "报名已截止"
   }
 }

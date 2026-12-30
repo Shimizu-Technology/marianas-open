@@ -1,21 +1,18 @@
-import { usePublicLinks } from '../hooks/usePublicLinks';
 import { useState, useMemo, useEffect } from 'react';
-import { usePublicCopy } from '../hooks/usePublicCopy';
-import { motion, useReducedMotion } from 'framer-motion';
-import {
-  Search, Play, Clock, Filter, ChevronDown, X, Youtube,
-  Camera, UserSearch, Sparkles, Bell, ExternalLink,
-} from 'lucide-react';
-import ScrollReveal from '../components/ScrollReveal';
+import { ArrowUpRight, Play, Search, X } from 'lucide-react';
 import SocialShare from '../components/SocialShare';
 import QRShare from '../components/QRShare';
-import LoadingSpinner from '../components/LoadingSpinner';
 import SEO from '../components/SEO';
+import VideoThumbnail from '../components/VideoThumbnail';
+import Belt from '../components/site/Belt';
+import { Busy, PageHead, SectionTitle } from '../components/site/ui';
+import { useEvents } from '../hooks/useApi';
+import { usePublicCopy } from '../hooks/usePublicCopy';
+import { usePublicLinks } from '../hooks/usePublicLinks';
+import { useTranslatedField } from '../hooks/useTranslatedField';
 import { YOUTUBE_CHANNEL_URL } from '../lib/seo';
 import { api } from '../services/api';
 import type { Video } from '../services/api';
-import VideoThumbnail from '../components/VideoThumbnail';
-import { useEvents } from '../hooks/useApi';
 
 const DEFAULT_LIVE_STREAM_URL = 'https://www.youtube.com/@themarianasopen/live';
 
@@ -29,14 +26,6 @@ function extractYouTubeEmbedUrl(url: string): string | null {
   }
   return null;
 }
-
-const beltColors: Record<string, string> = {
-  white: 'bg-white text-gray-900',
-  blue: 'bg-blue-600 text-white',
-  purple: 'bg-purple-600 text-white',
-  brown: 'bg-amber-800 text-white',
-  black: 'bg-gray-900 text-white border border-white/20',
-};
 
 const WEIGHT_CLASSES = [
   { api: 'Rooster',      key: 'rooster' },
@@ -59,9 +48,9 @@ const WEIGHT_CLASS_KEY_MAP: Record<string, string> = Object.fromEntries(
 const BELT_RANKS = ['white', 'blue', 'purple', 'brown', 'black'];
 
 export default function WatchPage() {
+  const { tf } = useTranslatedField();
   const { t } = usePublicCopy();
   const publicLink = usePublicLinks();
-  const shouldReduceMotion = useReducedMotion();
   const [videos, setVideos] = useState<Video[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
@@ -106,23 +95,14 @@ export default function WatchPage() {
     });
   }, [videos, search, weightFilter, beltFilter, eventFilter, categoryFilter]);
 
-  const futureFeatures = [
-    { icon: Camera, titleKey: 'watch.featureReplay', descKey: 'watch.featureReplayDesc' },
-    { icon: UserSearch, titleKey: 'watch.featureSearch', descKey: 'watch.featureSearchDesc' },
-    { icon: Sparkles, titleKey: 'watch.featureAI', descKey: 'watch.featureAIDesc' },
-    { icon: Bell, titleKey: 'watch.featureNotify', descKey: 'watch.featureNotifyDesc' },
-  ];
-
-  if (loading) {
-    return (
-      <div className="min-h-screen pt-20">
-        <LoadingSpinner />
-      </div>
-    );
-  }
+  const embedUrl = liveEvent ? extractYouTubeEmbedUrl(liveStreamUrl) : null;
+  const clear = () => { setSearch(''); setWeightFilter(''); setBeltFilter(''); setEventFilter(''); setCategoryFilter(''); };
+  const card = (video: Video, large = false) => (
+    <VideoCard key={video.id} video={video} large={large} expanded={expandedVideo === video.id} onToggle={() => setExpandedVideo(expandedVideo === video.id ? null : video.id)} />
+  );
 
   return (
-    <div className="min-h-screen pt-20">
+    <>
       <SEO
         title="Watch"
         description="Watch featured Marianas Open matches, live streams, and the growing match library from events across Guam and Asia-Pacific."
@@ -138,261 +118,83 @@ export default function WatchPage() {
           },
         ]}
       />
-      {/* Hero */}
-      <section className="relative py-12 sm:py-16 overflow-hidden">
-        <div className="absolute inset-0 bg-linear-to-b from-navy-800 to-navy-900" />
-        <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 text-center">
-          <motion.div
-            initial={shouldReduceMotion ? {} : { opacity: 0, y: 30 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.8 }}
-          >
-            <h1 className="text-4xl sm:text-6xl lg:text-7xl font-heading font-black uppercase leading-[0.9] mb-4">
-              {t('watch.title')}
-            </h1>
-            <p className="text-text-secondary text-lg max-w-xl mx-auto mb-8">
-              {t('watch.subtitle')}
-            </p>
-            <div className="flex items-center justify-center mb-8">
-              <a
-                href={publicLink('youtube_channel_url', YOUTUBE_CHANNEL_URL)}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-2.5 px-7 py-3.5 bg-gold-500 text-navy-950 font-heading font-bold uppercase tracking-wider text-sm hover:bg-gold-400 transition-colors shadow-lg shadow-gold-500/20"
-              >
-                <Youtube size={18} />
-                {t('watch.youtubeCta', 'Visit Our YouTube Channel')}
-              </a>
-            </div>
-            <div className="flex items-center justify-center gap-3 opacity-60 hover:opacity-100 transition-opacity">
-              <SocialShare shareText={t('share.watchText')} />
-              <QRShare />
-            </div>
-          </motion.div>
+      <PageHead tone="on-ink" title={t('watch.title')} intro={t('watch.subtitle')}>
+        <div className="mt-6 flex flex-wrap items-center gap-x-6 gap-y-4">
+          <a href={publicLink('youtube_channel_url', YOUTUBE_CHANNEL_URL)} target="_blank" rel="noopener noreferrer" className="btn btn-line">{t('watch.youtubeCta', 'Visit Our YouTube Channel')}<ArrowUpRight size={18} aria-hidden="true" /></a>
         </div>
-      </section>
+      </PageHead>
 
-      {/* Live Stream Section */}
       {liveEvent && (
-        <section id="live" className="py-8 sm:py-12 scroll-mt-28">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6">
-            <ScrollReveal>
-              <div className="border border-white/10 bg-surface overflow-hidden">
-                <div className="flex items-center justify-between px-5 py-3 border-b border-white/5 bg-navy-800/50">
-                  <div className="flex items-center gap-3">
-                    <span className="relative flex h-2.5 w-2.5">
-                      <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-red-400 opacity-75" />
-                      <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-red-500" />
-                    </span>
-                    <span className="text-xs font-heading font-bold uppercase tracking-widest text-red-400">
-                      {t('watch.liveNow')}
-                    </span>
-                  </div>
-                  <a
-                    href={liveStreamUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="flex items-center gap-1.5 text-xs text-text-muted hover:text-gold-400 transition-colors"
-                  >
-                    <Youtube size={14} />
-                    <span className="hidden sm:inline">{t('watch.watchYoutube')}</span>
-                    <ExternalLink size={10} />
-                  </a>
-                </div>
-
-                {(() => {
-                  const embedUrl = extractYouTubeEmbedUrl(liveStreamUrl);
-                  if (embedUrl) {
-                    return (
-                      <div className="relative aspect-video bg-black">
-                        <iframe
-                          src={embedUrl}
-                          title={t('watch.liveTitle', { event: liveEvent.name })}
-                          className="absolute inset-0 w-full h-full"
-                          allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-                          allowFullScreen
-                        />
-                      </div>
-                    );
-                  }
-                  return (
-                    <a
-                      href={liveStreamUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="block relative aspect-video bg-navy-800 group"
-                    >
-                      <div className="absolute inset-0 flex flex-col items-center justify-center gap-4">
-                        <div className="w-20 h-20 rounded-full bg-red-600/20 flex items-center justify-center group-hover:bg-red-600/30 group-hover:scale-110 transition-all duration-300">
-                          <Play size={36} className="text-red-400 ml-1 group-hover:text-red-300" />
-                        </div>
-                        <span className="text-sm text-text-muted group-hover:text-text-secondary transition-colors">
-                          {t('watch.clickYoutube')}
-                        </span>
-                      </div>
-                    </a>
-                  );
-                })()}
-
-                <div className="px-5 py-4">
-                  <h2 className="text-lg sm:text-xl font-heading font-bold uppercase text-text-primary mb-1">
-                    {liveEvent.name}
-                  </h2>
-                  <p className="text-text-muted text-sm">
-                    {liveEvent.venue_name} &middot; {liveEvent.city}, {liveEvent.country}
-                  </p>
-                </div>
-              </div>
-            </ScrollReveal>
+        <section id="live" className="on-ink-2 scroll-mt-20">
+          <div className="wrap py-10 lg:py-14">
+            <p className="mb-4 flex items-center gap-2 text-xl font-extrabold"><span className="size-3 rounded-full bg-red-live" aria-hidden="true" />{t('watch.liveNow')}</p>
+            <div className="relative aspect-video overflow-hidden bg-black">
+              {embedUrl ? (
+                <iframe src={embedUrl} title={t('watch.liveTitle', { event: tf(liveEvent, 'name') })} className="absolute inset-0 h-full w-full" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowFullScreen />
+              ) : (
+                <a href={liveStreamUrl} target="_blank" rel="noopener noreferrer" className="absolute inset-0 flex flex-col items-center justify-center gap-4 text-lg font-bold">
+                  <span className="flex size-20 items-center justify-center rounded-full bg-line text-ink"><Play size={34} fill="currentColor" className="ml-1" aria-hidden="true" /></span>
+                  {t('watch.clickYoutube')}
+                </a>
+              )}
+            </div>
+            <h2 className="mt-5 text-2xl font-extrabold lg:text-4xl">{tf(liveEvent, 'name')}</h2>
+            <p className="mt-1 text-lg text-mist">{[tf(liveEvent, 'venue_name'), tf(liveEvent, 'city'), tf(liveEvent, 'country')].filter(Boolean).join(', ')}</p>
+            <a href={liveStreamUrl} target="_blank" rel="noopener noreferrer" className="textlink mt-1">{t('watch.watchYoutube')}<ArrowUpRight size={18} aria-hidden="true" /></a>
           </div>
         </section>
       )}
 
-      {/* Featured Videos */}
-      {featuredVideos.length > 0 && (
-        <section id="featured-videos" className="py-10 sm:py-16 scroll-mt-28">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6">
-            <ScrollReveal>
-              <div className="mb-8">
-                <div className="w-12 h-0.5 bg-gold-500 mb-4" />
-                <h2 className="text-2xl sm:text-3xl font-heading font-black uppercase mb-2">
-                  {t('watch.featuredTitle', 'Featured Videos')}
-                </h2>
-                <p className="text-text-secondary max-w-2xl">
-                  {t('watch.featuredDesc', 'Catch the latest highlights, full matches, and standout moments from Marianas Open events.')}
-                </p>
+      {loading ? <div className="on-gi"><Busy className="min-h-[80rem]" /></div> : (
+        <>
+          {featuredVideos.length > 0 && (
+            <section id="featured-videos" className="on-ink scroll-mt-20">
+              <div className="wrap pt-4 pb-14 lg:pb-20">
+                <h2 className="text-2xl font-extrabold lg:text-3xl">{t('watch.featuredTitle', 'Featured Videos')}</h2>
+                <p className="mt-2 max-w-2xl text-lg text-mist">{t('watch.featuredDesc', 'Catch the latest highlights, full matches, and standout moments from Marianas Open events.')}</p>
+                <div className="mt-7 grid gap-x-5 gap-y-8 sm:grid-cols-2 lg:grid-cols-4">{featuredVideos.slice(0, 5).map((video, i) => card(video, i === 0))}</div>
               </div>
-            </ScrollReveal>
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-              {featuredVideos.map((video, i) => (
-                <ScrollReveal key={video.id} delay={i * 0.08}>
-                  <VideoCard
-                    video={video}
-                    expanded={expandedVideo === video.id}
-                    onToggle={() => setExpandedVideo(expandedVideo === video.id ? null : video.id)}
-                  />
-                </ScrollReveal>
-              ))}
-            </div>
-          </div>
-        </section>
-      )}
-
-      {/* Match Library */}
-      <section className="py-12 sm:py-20 bg-surface">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6">
-          <ScrollReveal>
-            <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 mb-8">
-              <h2 className="text-2xl sm:text-3xl font-heading font-black uppercase">
-                {t('watch.matchLibrary')}
-              </h2>
-              <div className="flex items-center gap-2 text-sm text-text-muted">
-                <Filter size={14} />
-                {filteredVideos.length} {t('watch.matchCount')}
-              </div>
-            </div>
-          </ScrollReveal>
-
-          {/* Filters */}
-          <ScrollReveal delay={0.1}>
-            <div className="flex flex-col sm:flex-row gap-3 mb-8">
-              <div className="relative flex-1">
-                <Search size={16} className="absolute left-4 top-1/2 -translate-y-1/2 text-text-muted" />
-                <input
-                  type="text"
-                  value={search}
-                  onChange={(e) => setSearch(e.target.value)}
-                  placeholder={t('watch.searchPlaceholder')}
-                  className="w-full pl-11 pr-4 py-3 bg-navy-900 border border-white/10 text-text-primary text-sm placeholder:text-text-muted focus:outline-none focus:border-gold-500/50 transition-colors"
-                />
-              </div>
-              <FilterSelect value={weightFilter} onChange={setWeightFilter} label={t('watch.filterWeight')} allLabel={t('watch.filterAll')} options={WEIGHT_CLASS_API_VALUES} displayFn={(v) => { const key = WEIGHT_CLASS_KEY_MAP[v]; return key ? t(`watch.weight.${key}`, v) : v; }} />
-              <FilterSelect value={beltFilter} onChange={setBeltFilter} label={t('watch.filterBelt')} allLabel={t('watch.filterAll')} options={BELT_RANKS} displayFn={(v) => t(`watch.belt.${v}`, v)} />
-              <FilterSelect value={eventFilter} onChange={setEventFilter} label={t('watch.filterEvent')} allLabel={t('watch.filterAll')} options={eventNames} />
-              <FilterSelect value={categoryFilter} onChange={setCategoryFilter} label={t('watch.filterCategory', 'Category')} allLabel={t('watch.filterAll')} options={['gi', 'no-gi']} displayFn={(v) => t(`watch.category.${v === 'gi' ? 'gi' : 'noGi'}`)} />
-            </div>
-          </ScrollReveal>
-
-          {/* Video Grid */}
-          {videos.length === 0 ? (
-            <div className="text-center py-16">
-              <Play size={48} className="mx-auto text-text-muted mb-4 opacity-30" />
-              <p className="text-text-muted text-lg">{loadError ? t('watch.loadError') : t('watch.noVideosYet', 'No videos yet')}</p>
-              <p className="text-text-muted text-sm mt-2">{t('watch.noVideosYetDesc', 'Check back soon for match videos and highlights.')}</p>
-              <a
-                href={publicLink('youtube_channel_url', YOUTUBE_CHANNEL_URL)}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-2 mt-6 px-5 py-3 border border-gold-500/30 text-gold-400 font-heading font-bold uppercase tracking-wider text-sm hover:border-gold-500/60 hover:text-gold-300 transition-colors"
-              >
-                <Youtube size={16} />
-                {t('watch.youtubeCta', 'Visit Our YouTube Channel')}
-              </a>
-            </div>
-          ) : filteredVideos.length === 0 ? (
-            <div className="text-center py-16 text-text-muted">
-              {t('watch.noResults')}
-              <button className="block mx-auto mt-4 text-gold-400 underline" onClick={() => { setSearch(''); setWeightFilter(''); setBeltFilter(''); setEventFilter(''); setCategoryFilter(''); }}>{t('watch.clearFilters')}</button>
-            </div>
-          ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-              {filteredVideos.map((video, i) => (
-                <ScrollReveal key={video.id} delay={i * 0.05}>
-                  <VideoCard
-                    video={video}
-                    expanded={expandedVideo === video.id}
-                    onToggle={() => setExpandedVideo(expandedVideo === video.id ? null : video.id)}
-                  />
-                </ScrollReveal>
-              ))}
-            </div>
+            </section>
           )}
-        </div>
-      </section>
 
-      {/* Coming Soon — Future Features */}
-      <section className="py-20 sm:py-28">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6">
-          <ScrollReveal>
-            <div className="text-center mb-12">
-              <div className="inline-flex items-center gap-2 px-4 py-2 border border-gold-500/30 rounded-full bg-gold-500/5 mb-6">
-                <Clock size={14} className="text-gold-500" />
-                <span className="text-sm text-gold-400 font-heading uppercase tracking-wider">
-                  {t('watch.comingSoon')}
-                </span>
-              </div>
-              <h2 className="text-3xl sm:text-5xl font-heading font-black uppercase mb-4">
-                {t('watch.visionTitle')}
-              </h2>
-              <p className="text-text-secondary text-lg max-w-2xl mx-auto">
-                {t('watch.comingSoonDesc')}
-              </p>
-            </div>
-          </ScrollReveal>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            {futureFeatures.map((feature, i) => (
-              <ScrollReveal key={feature.titleKey} delay={i * 0.1}>
-                <div className="relative group bg-navy-900/50 border border-gold-500/10 hover:border-gold-500/30 p-6 transition-all duration-300 h-full">
-                  <div className="absolute inset-0 bg-gold-500/3 opacity-0 group-hover:opacity-100 transition-opacity duration-500" />
-                  <div className="relative space-y-4">
-                    <div className="w-12 h-12 rounded-lg bg-gold-500/10 flex items-center justify-center">
-                      <feature.icon size={24} className="text-gold-500" />
-                    </div>
-                    <h3 className="font-heading font-bold text-lg uppercase">
-                      {t(feature.titleKey)}
-                    </h3>
-                    <p className="text-text-muted text-sm leading-relaxed">
-                      {t(feature.descKey)}
-                    </p>
-                  </div>
+          <section className="on-gi band">
+            <div className="wrap">
+              <SectionTitle>{t('watch.matchLibrary')}</SectionTitle>
+              {videos.length === 0 ? (
+                <div className="mt-6">
+                  <p className="text-xl font-bold">{loadError ? t('watch.loadError') : t('watch.noVideosYet', 'No videos yet')}</p>
+                  {!loadError && <p className="mt-2 text-lg text-slate">{t('watch.noVideosYetDesc', 'Check back soon for match videos and highlights.')}</p>}
                 </div>
-              </ScrollReveal>
-            ))}
-          </div>
-        </div>
+              ) : (
+                <>
+                  <div className="mt-7 grid grid-cols-2 gap-2 lg:grid-cols-[1.6fr_1fr_1fr_1fr_1fr] lg:gap-3">
+                    <label className="relative col-span-2 block lg:col-span-1">
+                      <span className="sr-only">{t('watch.searchPlaceholder')}</span>
+                      <Search size={21} className="absolute top-1/2 left-4 -translate-y-1/2" aria-hidden="true" />
+                      <input type="search" value={search} onChange={event => setSearch(event.target.value)} placeholder={t('watch.searchPlaceholder')} className="field border-ink pl-12" />
+                    </label>
+                    <FilterSelect value={weightFilter} onChange={setWeightFilter} label={t('watch.filterWeight')} allLabel={t('watch.filterAll')} options={WEIGHT_CLASS_API_VALUES} displayFn={(v) => { const key = WEIGHT_CLASS_KEY_MAP[v]; return key ? t(`watch.weight.${key}`, v) : v; }} />
+                    <FilterSelect value={beltFilter} onChange={setBeltFilter} label={t('watch.filterBelt')} allLabel={t('watch.filterAll')} options={BELT_RANKS} displayFn={(v) => t(`watch.belt.${v}`, v)} />
+                    <FilterSelect value={eventFilter} onChange={setEventFilter} label={t('watch.filterEvent')} allLabel={t('watch.filterAll')} options={eventNames} />
+                    <FilterSelect value={categoryFilter} onChange={setCategoryFilter} label={t('watch.filterCategory', 'Category')} allLabel={t('watch.filterAll')} options={['gi', 'no-gi']} displayFn={(v) => t(`watch.category.${v === 'gi' ? 'gi' : 'noGi'}`)} />
+                  </div>
+                  {filteredVideos.length === 0 ? (
+                    <div className="py-10">
+                      <p className="text-xl font-bold">{t('watch.noResults')}</p>
+                      <button type="button" className="btn btn-ink mt-5" onClick={clear}>{t('watch.clearFilters')}</button>
+                    </div>
+                  ) : <div className="mt-9 grid gap-x-5 gap-y-9 sm:grid-cols-2 lg:grid-cols-3">{filteredVideos.map(video => card(video))}</div>}
+                </>
+              )}
+            </div>
+          </section>
+        </>
+      )}
+
+      <section className="on-tape">
+        <div className="wrap flex flex-wrap items-center gap-2 py-10"><SocialShare shareText={t('share.watchText')} /><QRShare /></div>
       </section>
-    </div>
+    </>
   );
 }
 
@@ -405,107 +207,39 @@ function FilterSelect({ value, onChange, label, allLabel, options, displayFn }: 
   displayFn?: (v: string) => string;
 }) {
   return (
-    <div className="relative">
-      <select
-        aria-label={label}
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        className="appearance-none pl-4 pr-10 py-3 bg-navy-900 border border-white/10 text-text-primary text-sm focus:outline-none focus:border-gold-500/50 transition-colors cursor-pointer"
-      >
-        <option value="">{label}: {allLabel}</option>
-        {options.map((o) => (
-          <option key={o} value={o}>{displayFn ? displayFn(o) : o}</option>
-        ))}
-      </select>
-      <ChevronDown size={14} className="absolute right-3 top-1/2 -translate-y-1/2 text-text-muted pointer-events-none" />
-    </div>
+    <select aria-label={label} value={value} onChange={event => onChange(event.target.value)} className="field">
+      <option value="">{label}: {allLabel}</option>
+      {options.map(option => <option key={option} value={option}>{displayFn ? displayFn(option) : option}</option>)}
+    </select>
   );
 }
 
-function VideoCard({ video, expanded, onToggle }: { video: Video; expanded: boolean; onToggle: () => void }) {
+function VideoCard({ video, expanded, large, onToggle }: { video: Video; expanded: boolean; large: boolean; onToggle: () => void }) {
   const { t } = usePublicCopy();
-  const thumbnail = video.youtube_video_id
-    ? `https://img.youtube.com/vi/${video.youtube_video_id}/mqdefault.jpg`
-    : null;
-
+  const title = video.competitor_1_name && video.competitor_2_name ? `${video.competitor_1_name} ${t('watch.vs')} ${video.competitor_2_name}` : video.title;
+  const details = [
+    video.weight_class && (WEIGHT_CLASS_KEY_MAP[video.weight_class] ? t(`watch.weight.${WEIGHT_CLASS_KEY_MAP[video.weight_class]}`, video.weight_class) : video.weight_class),
+    video.event_name,
+  ].filter(Boolean).join(' · ');
   return (
-    <div className="group bg-navy-900 border border-white/5 hover:border-gold-500/20 transition-all duration-300 overflow-hidden">
-      {/* Thumbnail / Embed */}
-      <div className="relative aspect-video bg-navy-800 overflow-hidden cursor-pointer" onClick={onToggle}>
+    <article className={large ? 'sm:col-span-2 sm:row-span-2' : ''}>
+      <div className="relative aspect-video overflow-hidden bg-ink-2">
         {expanded && video.youtube_video_id ? (
-          <iframe
-            src={`https://www.youtube.com/embed/${video.youtube_video_id}?autoplay=1`}
-            title={video.title}
-            className="absolute inset-0 w-full h-full"
-            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-            allowFullScreen
-          />
-        ) : (
           <>
-            <VideoThumbnail src={thumbnail} alt={video.title} className="absolute inset-0 w-full h-full object-cover" />
-            <div className="absolute inset-0 bg-black/30 group-hover:bg-black/10 transition-colors" />
-            <div className="absolute inset-0 flex items-center justify-center">
-              <div className="w-12 h-12 rounded-full bg-white/10 flex items-center justify-center group-hover:bg-gold-500/20 group-hover:scale-110 transition-all">
-                <Play size={20} className="text-white/60 group-hover:text-gold-500 ml-0.5 transition-colors" />
-              </div>
-            </div>
+            <iframe src={`https://www.youtube.com/embed/${video.youtube_video_id}?autoplay=1`} title={video.title} className="absolute inset-0 h-full w-full" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowFullScreen />
+            <button type="button" onClick={onToggle} aria-label={t('watch.closeVideo')} className="absolute top-2 right-2 flex size-11 items-center justify-center rounded bg-ink text-white"><X size={22} aria-hidden="true" /></button>
           </>
-        )}
-        {expanded && (
-          <button
-            onClick={(e) => { e.stopPropagation(); onToggle(); }}
-            className="absolute top-2 right-2 z-10 p-1 bg-black/60 text-white hover:bg-black/80 transition-colors"
-          >
-            <X size={14} />
+        ) : (
+          <button type="button" onClick={onToggle} aria-label={`${t('watch.viewMatch')}: ${title}`} className="group absolute inset-0 -outline-offset-4!">
+            <VideoThumbnail src={video.youtube_video_id ? `https://img.youtube.com/vi/${video.youtube_video_id}/hqdefault.jpg` : null} alt="" className="absolute inset-0 h-full w-full object-cover" />
+            <span className={`absolute bottom-0 left-0 flex items-center justify-center bg-line text-ink ${large ? 'size-16 lg:size-20' : 'size-13'}`}><Play size={large ? 30 : 22} fill="currentColor" aria-hidden="true" /></span>
           </button>
         )}
-        {video.belt_rank && !expanded && (
-          <div className="absolute top-2 left-2">
-            <span className={`px-2 py-0.5 text-xs font-bold uppercase ${beltColors[video.belt_rank] || ''}`}>
-              {t(`watch.belt.${video.belt_rank}`, video.belt_rank)}
-            </span>
-          </div>
-        )}
       </div>
-
-      {/* Info */}
-      <div className="p-4 space-y-2">
-        {video.competitor_1_name && video.competitor_2_name ? (
-          <div className="flex items-center gap-2 text-sm">
-            <span className="font-heading font-bold text-text-primary truncate">
-              {video.competitor_1_name}
-            </span>
-            <span className="text-text-muted text-xs shrink-0">{t('watch.vs')}</span>
-            <span className="font-heading font-bold text-text-primary truncate">
-              {video.competitor_2_name}
-            </span>
-          </div>
-        ) : (
-          <div className="text-sm font-heading font-bold text-text-primary truncate">
-            {video.title}
-          </div>
-        )}
-
-        <div className="flex flex-wrap items-center gap-2">
-          {video.weight_class && (
-            <span className="px-2 py-0.5 bg-navy-800 text-text-secondary text-xs">
-              {WEIGHT_CLASS_KEY_MAP[video.weight_class] ? t(`watch.weight.${WEIGHT_CLASS_KEY_MAP[video.weight_class]}`, video.weight_class) : video.weight_class}
-            </span>
-          )}
-          {video.event_name && (
-            <span className="text-xs text-text-muted">{video.event_name}</span>
-          )}
-          {video.category && (
-            <span className="text-xs text-text-muted uppercase">{t(`watch.category.${video.category === 'gi' ? 'gi' : 'noGi'}`, video.category)}</span>
-          )}
-        </div>
-
-        {video.result && (
-          <div className="text-xs text-gold-400 font-medium">
-            {video.result}
-          </div>
-        )}
-      </div>
-    </div>
+      <h3 className={`mt-3 leading-snug font-bold [overflow-wrap:anywhere] ${large ? 'text-xl lg:text-2xl' : 'text-lg'}`}>{title}</h3>
+      {video.belt_rank && <p className="mt-1 inline-flex items-center gap-2 font-semibold"><Belt rank={video.belt_rank} />{t(`watch.belt.${video.belt_rank}`, video.belt_rank)}</p>}
+      {details && <p className="mt-0.5 opacity-80">{details}</p>}
+      {video.result && <p className="mt-0.5 font-semibold">{video.result}</p>}
+    </article>
   );
 }

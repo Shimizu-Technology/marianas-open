@@ -906,5 +906,18 @@
     "allReports": "All season reports",
     "homeEyebrow": "Season in review",
     "homeTitle": "The {{year}} season in review"
+  },
+  "site": {
+    "heroAlt": "A black belt roars with his arms out after a match at the Guam Marianas Open 2026.",
+    "flagsAlt": "An athlete carries the Brazilian flag among national flags at the Guam Marianas Open 2026.",
+    "placings": "Podium finishes",
+    "goldsByBelt": "Gold medals by belt",
+    "feeNow": "Current fee",
+    "feeEnded": "Ended",
+    "loadProblem": "This page could not be loaded. Please try again.",
+    "athleteTotal": "{{formatted}} athletes from tournament results",
+    "eventCount_one": "{{count}} event",
+    "eventCount_other": "{{count}} events",
+    "registrationClosed": "Registration closed"
   }
 }

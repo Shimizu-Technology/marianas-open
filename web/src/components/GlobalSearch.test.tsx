@@ -8,7 +8,7 @@ const mocks = vi.hoisted(() => ({ competitors: vi.fn(), academies: vi.fn() }));
 vi.mock('../services/api', () => ({ api: { getCompetitors: mocks.competitors, getAcademies: mocks.academies } }));
 const events = [{ id: 1, name: 'Copa de Marianas', slug: 'copa-de-marianas-2026' }];
 vi.mock('../hooks/useApi', () => ({ useEvents: () => ({ events }) }));
-vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
+vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key, i18n: { language: 'en' } }) }));
 
 function Harness() {
   const [open, setOpen] = useState(false);

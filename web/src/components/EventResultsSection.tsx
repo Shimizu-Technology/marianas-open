@@ -1,263 +1,48 @@
-import CountryFlag from './CountryFlag';
-import { useState, useEffect, useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
-import { Trophy, Search, ChevronDown, ChevronUp, Medal, Users, Globe, Building2, Filter, Award } from 'lucide-react';
-import ScrollReveal from './ScrollReveal';
+import { ArrowUpRight, Search } from 'lucide-react';
+import CountryFlag from './CountryFlag';
+import Belt from './site/Belt';
+import { MedalDot, Placement } from './site/Medals';
+import { SectionTitle } from './site/ui';
 import { api } from '../services/api';
 import type { EventResultDivision, EventResultsSummary } from '../services/api';
 
-// --- Belt colors ---
-const BELT_COLORS: Record<string, { bg: string; text: string; border: string }> = {
-  white:  { bg: 'bg-white/10',       text: 'text-white',      border: 'border-white/30' },
-  blue:   { bg: 'bg-[#2563eb]/15',   text: 'text-[#60a5fa]',  border: 'border-[#2563eb]/40' },
-  purple: { bg: 'bg-[#7c3aed]/15',   text: 'text-[#a78bfa]',  border: 'border-[#7c3aed]/40' },
-  brown:  { bg: 'bg-[#92400e]/15',   text: 'text-[#d97706]',  border: 'border-[#92400e]/40' },
-  black:  { bg: 'bg-[#1a1a1a]/40',   text: 'text-white',      border: 'border-white/20' },
-};
+const PAGE = 24;
+const fold = (value: string) => value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+const BELTS = ['white', 'gray', 'yellow', 'orange', 'green', 'blue', 'purple', 'brown', 'black'];
 
-const PLACEMENT_STYLES: Record<number, { bg: string; text: string; border: string; key: string }> = {
-  1: { bg: 'bg-[#D4A843]/15', text: 'text-[#D4A843]', border: 'border-[#D4A843]/40', key: 'results.placementBadge1' },
-  2: { bg: 'bg-[#C0C0C0]/10', text: 'text-[#C0C0C0]', border: 'border-[#C0C0C0]/30', key: 'results.placementBadge2' },
-  3: { bg: 'bg-[#CD7F32]/10', text: 'text-[#CD7F32]', border: 'border-[#CD7F32]/30', key: 'results.placementBadge3' },
-};
-
-
-function BeltBadge({ belt }: { belt: string }) {
-  const { t } = useTranslation();
-  const normalized = belt.toLowerCase().replace(/\s+belt$/, '');
-  const colors = BELT_COLORS[normalized] || BELT_COLORS.white;
-  return (
-    <span className={`inline-flex items-center px-2.5 py-1 text-xs font-heading font-semibold uppercase tracking-wider border ${colors.bg} ${colors.text} ${colors.border}`}>
-      {t(`watch.belt.${normalized}`, belt)}
-    </span>
-  );
+/** "[NO-GI] Male Blue Adult 18 Light" reads better with the discipline set apart. The words stay as ASJJF publishes them. */
+function DivisionName({ name }: { name: string }) {
+  const match = name.match(/^\[(NO-?GI|GI)\]\s*(.+)$/i);
+  if (!match) return <>{name}</>;
+  return <>{match[2]} <span className="font-semibold whitespace-nowrap text-slate">{/no/i.test(match[1]) ? 'No-Gi' : 'Gi'}</span></>;
 }
 
-function PlacementBadge({ placement }: { placement: number }) {
-  const { t } = useTranslation();
-  const colors = PLACEMENT_STYLES[placement];
-  if (!colors) {
-    return (
-      <span className="inline-flex items-center justify-center w-7 h-7 text-xs font-heading font-bold text-text-muted bg-white/5 border border-white/10">
-        {placement}
-      </span>
-    );
-  }
+function Division({ division }: { division: EventResultDivision }) {
+  const rows = [...division.results].sort((a, b) => a.placement - b.placement);
   return (
-    <span className={`inline-flex items-center justify-center w-7 h-7 text-xs font-heading font-bold border ${colors.bg} ${colors.text} ${colors.border}`}>
-      {t(colors.key)}
-    </span>
-  );
-}
-
-// --- Summary Stats ---
-function SummaryStats({ summary }: { summary: EventResultsSummary }) {
-  const { t } = useTranslation();
-  const stats = [
-    { label: t('results.totalCompetitors'), value: summary.total_results, icon: Users },
-    { label: t('results.divisions'), value: summary.divisions, icon: Award },
-    { label: t('results.countries'), value: summary.countries, icon: Globe },
-    { label: t('results.academies'), value: summary.academies, icon: Building2 },
-  ];
-
-  return (
-    <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-      {stats.map((stat, i) => (
-        <ScrollReveal key={stat.label} delay={i * 0.06}>
-          <div className="bg-surface border border-white/5 p-5 text-center hover:border-gold-500/20 transition-colors duration-300">
-            <stat.icon size={18} className="text-gold-500 mx-auto mb-2" />
-            <div className="text-2xl sm:text-3xl font-heading font-black text-text-primary tabular-nums">
-              {stat.value}
+    <li className="min-w-0 pb-9">
+      <h3 className="flex items-baseline gap-3 border-b-2 border-ink pb-2 text-lg leading-snug font-extrabold">
+        <Belt rank={rows[0]?.belt_rank} />
+        <span className="min-w-0 [overflow-wrap:anywhere]"><DivisionName name={division.division} /></span>
+      </h3>
+      <ol>
+        {rows.map(result => (
+          <li key={result.id} className="flex items-center gap-3 border-b border-seam py-2.5">
+            <Placement placement={result.placement} />
+            <div className="min-w-0 flex-1 leading-snug">
+              <p className="font-bold [overflow-wrap:anywhere]">{result.competitor_name}</p>
+              {result.academy && <p className="text-[0.9375rem] text-slate [overflow-wrap:anywhere]">{result.academy}</p>}
             </div>
-            <div className="text-xs text-text-muted font-heading uppercase tracking-wider mt-1">
-              {stat.label}
-            </div>
-          </div>
-        </ScrollReveal>
-      ))}
-    </div>
+            {result.country_code && <CountryFlag code={result.country_code} className="h-4 w-6" />}
+          </li>
+        ))}
+      </ol>
+    </li>
   );
 }
 
-// --- Belt Breakdown ---
-function BeltBreakdown({ breakdown }: { breakdown: Record<string, number> }) {
-  const { t } = useTranslation();
-  const total = Object.values(breakdown).reduce((a, b) => a + b, 0);
-  const beltOrder = ['white', 'blue', 'purple', 'brown', 'black'];
-  const sorted = beltOrder.filter(b => breakdown[b]);
-
-  return (
-    <ScrollReveal>
-      <div className="bg-surface border border-white/5 p-6">
-        <h3 className="font-heading font-bold text-sm uppercase tracking-wider text-text-muted mb-4">
-          {t('results.beltBreakdown')}
-        </h3>
-        <div className="space-y-3">
-          {sorted.map((belt) => {
-            const count = breakdown[belt];
-            const pct = total > 0 ? (count / total) * 100 : 0;
-            const normalized = belt.toLowerCase();
-            const colors = BELT_COLORS[normalized] || BELT_COLORS.white;
-            return (
-              <div key={belt} className="space-y-1">
-                <div className="flex justify-between items-center text-sm">
-                  <span className={`font-heading font-semibold uppercase tracking-wider ${colors.text}`}>
-                    {t(`watch.belt.${normalized}`, belt)}
-                  </span>
-                  <span className="text-text-muted tabular-nums">{count}</span>
-                </div>
-                <div className="h-2 bg-white/5 overflow-hidden">
-                  <motion.div
-                    className={`h-full ${belt === 'white' ? 'bg-white/30' : belt === 'blue' ? 'bg-[#2563eb]' : belt === 'purple' ? 'bg-[#7c3aed]' : belt === 'brown' ? 'bg-[#92400e]' : 'bg-white/60'}`}
-                    initial={{ width: 0 }}
-                    whileInView={{ width: `${pct}%` }}
-                    viewport={{ once: true }}
-                    transition={{ duration: 0.8, delay: 0.2, ease: [0.25, 0.46, 0.45, 0.94] }}
-                  />
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      </div>
-    </ScrollReveal>
-  );
-}
-
-// --- Top Academies ---
-function TopAcademies({ academies }: { academies: EventResultsSummary['top_academies'] }) {
-  const { t } = useTranslation();
-
-  return (
-    <ScrollReveal delay={0.1}>
-      <div className="bg-surface border border-white/5 p-6">
-        <h3 className="font-heading font-bold text-sm uppercase tracking-wider text-text-muted mb-4">
-          {t('results.topAcademies')}
-        </h3>
-        <div className="space-y-0">
-          {academies.slice(0, 10).map((academy, i) => (
-            <div key={academy.name} className="flex items-center gap-3 py-2.5 border-b border-white/5 last:border-0">
-              <span className="w-6 text-center text-xs font-heading font-bold text-text-muted tabular-nums">
-                {i + 1}
-              </span>
-              <div className="flex-1 min-w-0">
-                <div className="text-sm font-heading font-semibold text-text-primary truncate">
-                  {academy.name}
-                </div>
-              </div>
-              <div className="flex items-center gap-3 text-xs tabular-nums shrink-0">
-                <span className="text-[#D4A843] font-semibold">{academy.gold}<span className="text-text-muted ml-0.5">G</span></span>
-                <span className="text-[#C0C0C0] font-semibold">{academy.silver}<span className="text-text-muted ml-0.5">S</span></span>
-                <span className="text-[#CD7F32] font-semibold">{academy.bronze}<span className="text-text-muted ml-0.5">B</span></span>
-              </div>
-            </div>
-          ))}
-        </div>
-      </div>
-    </ScrollReveal>
-  );
-}
-
-// --- Division Group ---
-function DivisionGroup({ division, isOpen, onToggle, index }: {
-  division: EventResultDivision;
-  isOpen: boolean;
-  onToggle: () => void;
-  index: number;
-}) {
-  const shouldReduceMotion = useReducedMotion();
-  const podiumResults = division.results.filter(r => r.placement <= 3).sort((a, b) => a.placement - b.placement);
-  const otherResults = division.results.filter(r => r.placement > 3).sort((a, b) => a.placement - b.placement);
-
-  return (
-    <motion.div
-      initial={shouldReduceMotion ? {} : { opacity: 0, y: 20 }}
-      whileInView={{ opacity: 1, y: 0 }}
-      viewport={{ once: true, margin: '-20px' }}
-      transition={{ duration: 0.4, delay: Math.min(index * 0.04, 0.3), ease: [0.25, 0.46, 0.45, 0.94] }}
-      className="bg-surface border border-white/5 overflow-hidden"
-    >
-      <button
-        onClick={onToggle}
-        className="w-full flex items-center justify-between p-4 sm:p-5 hover:bg-white/[0.02] transition-colors text-left"
-      >
-        <div className="flex items-center gap-3 min-w-0">
-          <Trophy size={16} className="text-gold-500 shrink-0" />
-          <h4 className="font-heading font-bold text-sm sm:text-base uppercase tracking-wider text-text-primary truncate">
-            {division.division}
-          </h4>
-          <span className="text-xs text-text-muted shrink-0">
-            ({division.results.length})
-          </span>
-        </div>
-        {isOpen ? (
-          <ChevronUp size={16} className="text-text-muted shrink-0" />
-        ) : (
-          <ChevronDown size={16} className="text-text-muted shrink-0" />
-        )}
-      </button>
-
-      <AnimatePresence>
-        {isOpen && (
-          <motion.div
-            initial={{ height: 0, opacity: 0 }}
-            animate={{ height: 'auto', opacity: 1 }}
-            exit={{ height: 0, opacity: 0 }}
-            transition={{ duration: 0.3, ease: [0.25, 0.46, 0.45, 0.94] }}
-            className="overflow-hidden"
-          >
-            <div className="px-4 sm:px-5 pb-5 space-y-2">
-              {/* Podium results */}
-              {podiumResults.map((result) => {
-                const pColors = PLACEMENT_STYLES[result.placement];
-                return (
-                  <div
-                    key={result.id}
-                    className={`flex items-center gap-3 p-3 border ${pColors ? `${pColors.bg} ${pColors.border}` : 'bg-white/[0.02] border-white/5'}`}
-                  >
-                    <PlacementBadge placement={result.placement} />
-                    <div className="flex-1 min-w-0">
-                      <div className={`text-sm font-heading font-bold ${pColors ? pColors.text : 'text-text-primary'}`}>
-                        {result.competitor_name}
-                      </div>
-                      <div className="text-xs text-text-muted truncate">{result.academy}</div>
-                    </div>
-                    <div className="flex items-center gap-2 shrink-0">
-                      {result.country_code && <CountryFlag code={result.country_code} className="w-5 h-3.5" />}
-                      <BeltBadge belt={result.belt_rank} />
-                    </div>
-                  </div>
-                );
-              })}
-
-              {/* Other results */}
-              {otherResults.map((result) => (
-                <div
-                  key={result.id}
-                  className="flex items-center gap-3 p-3 bg-white/[0.02] border border-white/5"
-                >
-                  <PlacementBadge placement={result.placement} />
-                  <div className="flex-1 min-w-0">
-                    <div className="text-sm font-heading font-semibold text-text-primary">
-                      {result.competitor_name}
-                    </div>
-                    <div className="text-xs text-text-muted truncate">{result.academy}</div>
-                  </div>
-                  <div className="flex items-center gap-2 shrink-0">
-                    {result.country_code && <CountryFlag code={result.country_code} className="w-5 h-3.5" />}
-                  </div>
-                </div>
-              ))}
-            </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
-    </motion.div>
-  );
-}
-
-// --- Main Section ---
 interface EventResultsSectionProps {
   eventSlug: string;
   sourceUrls?: string[];
@@ -271,13 +56,11 @@ export default function EventResultsSection({ eventSlug, sourceUrls, onReady }: 
   const [summary, setSummary] = useState<EventResultsSummary | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
-  const [openDivisions, setOpenDivisions] = useState<Set<string>>(new Set());
-
-  // Filters
   const [search, setSearch] = useState('');
-  const [beltFilter, setBeltFilter] = useState('');
-  const [genderFilter, setGenderFilter] = useState('');
-  const [weightFilter, setWeightFilter] = useState('');
+  const [belt, setBelt] = useState('');
+  const [gender, setGender] = useState('');
+  const [weight, setWeight] = useState('');
+  const [shown, setShown] = useState(PAGE);
 
   useEffect(() => {
     let cancelled = false;
@@ -290,7 +73,6 @@ export default function EventResultsSection({ eventSlug, sourceUrls, onReady }: 
       if (cancelled) return;
       setResults(res);
       setSummary(sum);
-      setOpenDivisions(new Set(res.slice(0, 3).map(d => d.division)));
     }).catch(() => { if (!cancelled) setError(true); }).finally(() => {
       if (cancelled) return;
       setLoading(false);
@@ -299,216 +81,147 @@ export default function EventResultsSection({ eventSlug, sourceUrls, onReady }: 
     return () => { cancelled = true; };
   }, [eventSlug, onReady]);
 
-  // Derive filter options from results
-  const filterOptions = useMemo(() => {
-    const belts = new Set<string>();
-    const genders = new Set<string>();
-    const weights = new Set<string>();
-    for (const div of results) {
-      for (const r of div.results) {
-        if (r.belt_rank) belts.add(r.belt_rank);
-        if (r.gender) genders.add(r.gender);
-        if (r.weight_class) weights.add(r.weight_class);
-      }
-    }
+  const options = useMemo(() => {
+    const rows = results.flatMap(division => division.results);
+    const unique = (values: (string | null | undefined)[]) => [...new Set(values.filter((value): value is string => !!value))].sort();
     return {
-      belts: Array.from(belts).sort(),
-      genders: Array.from(genders).sort(),
-      weights: Array.from(weights).sort(),
+      belts: unique(rows.map(row => row.belt_rank)).sort((a, b) => BELTS.indexOf(a) - BELTS.indexOf(b)),
+      genders: unique(rows.map(row => row.gender)),
+      weights: unique(rows.map(row => row.weight_class)),
     };
   }, [results]);
 
-  // Filtered results
-  const filteredDivisions = useMemo(() => {
-    if (!search && !beltFilter && !genderFilter && !weightFilter) return results;
+  const filtered = useMemo(() => {
+    const words = fold(search).split(/\s+/).filter(Boolean);
+    if (!words.length && !belt && !gender && !weight) return results;
+    return results.map(division => ({
+      ...division,
+      results: division.results.filter(row => {
+        const text = fold(`${row.competitor_name} ${row.academy ?? ''}`);
+        return words.every(word => text.includes(word))
+          && (!belt || row.belt_rank === belt) && (!gender || row.gender === gender) && (!weight || row.weight_class === weight);
+      }),
+    })).filter(division => division.results.length > 0);
+  }, [results, search, belt, gender, weight]);
 
-    const searchLower = search.toLowerCase();
-    return results
-      .map(div => ({
-        ...div,
-        results: div.results.filter(r => {
-          if (search) {
-            const academy = (r.academy ?? '').toLowerCase();
-            if (!r.competitor_name.toLowerCase().includes(searchLower) && !academy.includes(searchLower)) return false;
-          }
-          if (beltFilter && r.belt_rank !== beltFilter) return false;
-          if (genderFilter && r.gender !== genderFilter) return false;
-          if (weightFilter && r.weight_class !== weightFilter) return false;
-          return true;
-        }),
-      }))
-      .filter(div => div.results.length > 0);
-  }, [results, search, beltFilter, genderFilter, weightFilter]);
+  const label = (value: string) => value.replace(/[_-]+/g, ' ').replace(/^\w/, char => char.toUpperCase());
+  const beltName = (value: string) => t(`watch.belt.${value.toLowerCase()}`, label(value));
+  const pick = (change: () => void) => { change(); setShown(PAGE); };
 
-  const toggleDivision = (division: string) => {
-    setOpenDivisions(prev => {
-      const next = new Set(prev);
-      if (next.has(division)) next.delete(division);
-      else next.add(division);
-      return next;
-    });
-  };
-
-  const toggleAll = () => {
-    if (openDivisions.size === filteredDivisions.length) {
-      setOpenDivisions(new Set());
-    } else {
-      setOpenDivisions(new Set(filteredDivisions.map(d => d.division)));
-    }
-  };
-
-  if (loading) {
-    return (
-      <div className="py-16 flex items-center justify-center">
-        <div className="w-8 h-8 border-2 border-gold-500/30 border-t-gold-500 rounded-full animate-spin" />
-      </div>
-    );
-  }
+  if (loading) return <div className="on-gi min-h-[60rem]" role="status" aria-label={t('common.loading')} />;
 
   if (error || results.length === 0) {
     return (
-      <div className="py-16 text-center">
-        <Trophy size={32} className="text-text-muted mx-auto mb-4" />
-        <p className="text-text-muted text-sm">{t(error ? 'season.resultsUnavailable' : 'results.noResults')}</p>
-      </div>
+      <section className="on-gi band">
+        <div className="wrap">
+          <SectionTitle>{t('results.title')}</SectionTitle>
+          <p className="mt-5 max-w-2xl text-lg text-slate">{t(error ? 'season.resultsUnavailable' : 'results.noResults')}</p>
+          <Sources urls={sourceUrls} />
+        </div>
+      </section>
     );
   }
 
+  const stats = summary && [
+    { label: t('site.placings'), value: summary.total_results },
+    { label: t('results.divisions'), value: summary.divisions },
+    { label: t('results.countries'), value: summary.countries },
+    { label: t('results.academies'), value: summary.academies },
+  ];
+  const golds = Object.entries(summary?.belt_breakdown ?? {}).filter(([, count]) => count > 0).sort(([a], [b]) => BELTS.indexOf(b) - BELTS.indexOf(a));
+  const mostGolds = Math.max(1, ...golds.map(([, count]) => count));
+
   return (
-    <section className="py-20 sm:py-28">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6">
-        {/* Section Header */}
-        <ScrollReveal>
-          <div className="text-center mb-12">
-            <div className="inline-flex items-center gap-2 px-4 py-2 border border-gold-500/30 rounded-full bg-gold-500/5 mb-6">
-              <Medal size={14} className="text-gold-500" />
-              <span className="text-sm text-gold-400 font-heading uppercase tracking-wider">
-                {t('results.badge')}
-              </span>
-            </div>
-            <h2 className="text-3xl sm:text-5xl font-heading font-black uppercase mb-4">
-              {t('results.title')}
-            </h2>
-            <p className="text-text-secondary text-lg max-w-xl mx-auto">
-              {t('results.subtitle')}
-            </p>
-          </div>
-        </ScrollReveal>
-
-        {/* Summary Stats */}
-        {summary && <SummaryStats summary={summary} />}
-
-        {/* Belt Breakdown + Top Academies */}
-        {summary && (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3 mt-3">
-            {summary.belt_breakdown && Object.keys(summary.belt_breakdown).length > 0 && (
-              <BeltBreakdown breakdown={summary.belt_breakdown} />
-            )}
-            {summary.top_academies && summary.top_academies.length > 0 && (
-              <TopAcademies academies={summary.top_academies} />
-            )}
-          </div>
-        )}
-
-        {/* Filter Bar */}
-        <div className="mt-12 mb-6">
-          <ScrollReveal>
-            <div className="flex flex-col sm:flex-row gap-3">
-              <div className="relative flex-1">
-                <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-text-muted" />
-                <input
-                  type="text"
-                  value={search}
-                  onChange={(e) => setSearch(e.target.value)}
-                  aria-label={t('results.searchPlaceholder')}
-                  placeholder={t('results.searchPlaceholder')}
-                  className="w-full pl-10 pr-4 py-2.5 bg-surface border border-white/10 text-text-primary text-base sm:text-sm font-body placeholder:text-text-muted focus:outline-none focus:border-gold-500/40 transition-colors"
-                />
+    <section className="on-gi band">
+      <div className="wrap">
+        <SectionTitle>{t('results.title')}</SectionTitle>
+        {stats && (
+          <dl className="mt-6 grid grid-cols-2 gap-x-6 gap-y-4 sm:flex sm:gap-x-12">
+            {stats.map(stat => (
+              <div key={stat.label} className="flex flex-col-reverse justify-end">
+                <dt className="font-semibold text-slate">{stat.label}</dt>
+                <dd className="display text-[2rem] tabular-nums lg:text-[2.75rem]">{stat.value}</dd>
               </div>
-              <div className="flex gap-2 flex-wrap">
-                <select
-                  aria-label={t('results.allBelts')}
-                  value={beltFilter}
-                  onChange={(e) => setBeltFilter(e.target.value)}
-                  className="px-3 py-2.5 bg-surface border border-white/10 text-text-primary text-sm font-heading uppercase tracking-wider focus:outline-none focus:border-gold-500/40 appearance-none cursor-pointer"
-                >
-                  <option value="">{t('results.allBelts')}</option>
-                  {filterOptions.belts.map(b => <option key={b} value={b}>{b}</option>)}
-                </select>
-                <select
-                  aria-label={t('results.allWeights')}
-                  value={weightFilter}
-                  onChange={(e) => setWeightFilter(e.target.value)}
-                  className="px-3 py-2.5 bg-surface border border-white/10 text-text-primary text-sm font-heading uppercase tracking-wider focus:outline-none focus:border-gold-500/40 appearance-none cursor-pointer"
-                >
-                  <option value="">{t('results.allWeights')}</option>
-                  {filterOptions.weights.map(w => <option key={w} value={w}>{w}</option>)}
-                </select>
-                <select
-                  aria-label={t('results.allGenders')}
-                  value={genderFilter}
-                  onChange={(e) => setGenderFilter(e.target.value)}
-                  className="px-3 py-2.5 bg-surface border border-white/10 text-text-primary text-sm font-heading uppercase tracking-wider focus:outline-none focus:border-gold-500/40 appearance-none cursor-pointer"
-                >
-                  <option value="">{t('results.allGenders')}</option>
-                  {filterOptions.genders.map(g => <option key={g} value={g}>{g}</option>)}
-                </select>
-              </div>
-            </div>
-          </ScrollReveal>
-        </div>
-
-        {/* Expand/Collapse toggle */}
-        <div className="flex items-center justify-between mb-4">
-          <div className="flex items-center gap-2 text-sm text-text-muted">
-            <Filter size={14} />
-            <span>{filteredDivisions.length} {t('results.divisions').toLowerCase()}</span>
-          </div>
-          <button
-            onClick={toggleAll}
-            className="text-sm text-gold-500 hover:text-gold-400 font-heading uppercase tracking-wider transition-colors"
-          >
-            {openDivisions.size === filteredDivisions.length ? t('results.collapseAll') : t('results.expandAll')}
-          </button>
-        </div>
-
-        {/* Division Groups */}
-        {filteredDivisions.length === 0 ? (
-          <div className="py-12 text-center text-text-muted text-sm">
-            {t('results.noMatchingResults')}
-          </div>
-        ) : (
-          <div className="space-y-2">
-            {filteredDivisions.map((division, i) => (
-              <DivisionGroup
-                key={division.division}
-                division={division}
-                isOpen={openDivisions.has(division.division)}
-                onToggle={() => toggleDivision(division.division)}
-                index={i}
-              />
             ))}
-          </div>
+          </dl>
         )}
 
-        {/* Data source attribution */}
-        {sourceUrls && sourceUrls.length > 0 && (
-          <div className="mt-8 flex items-center justify-center gap-2 text-xs text-text-muted">
-            <span>{t('results.sourcedFrom')}</span>
-            {sourceUrls.map((url, i) => (
-              <a
-                key={i}
-                href={url}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="text-gold/70 hover:text-gold underline transition-colors"
-              >
-                ASJJF.org{sourceUrls.length > 1 ? ` (${i + 1})` : ''}
-              </a>
-            ))}
+        <div className="mt-9 grid grid-cols-2 gap-2 lg:grid-cols-[2fr_1fr_1fr_1.2fr] lg:gap-3">
+          <label className="relative col-span-2 block lg:col-span-1">
+            <span className="sr-only">{t('results.searchPlaceholder')}</span>
+            <Search size={21} className="absolute top-1/2 left-4 -translate-y-1/2" aria-hidden="true" />
+            <input type="search" value={search} onChange={event => pick(() => setSearch(event.target.value))} placeholder={t('results.searchPlaceholder')} className="field border-ink pl-12" />
+          </label>
+          <select aria-label={t('results.allBelts')} value={belt} onChange={event => pick(() => setBelt(event.target.value))} className="field">
+            <option value="">{t('results.allBelts')}</option>
+            {options.belts.map(value => <option key={value} value={value}>{beltName(value)}</option>)}
+          </select>
+          <select aria-label={t('results.allGenders')} value={gender} onChange={event => pick(() => setGender(event.target.value))} className="field">
+            <option value="">{t('results.allGenders')}</option>
+            {options.genders.map(value => <option key={value} value={value}>{t(`results.${value}`, label(value))}</option>)}
+          </select>
+          <select aria-label={t('results.allWeights')} value={weight} onChange={event => pick(() => setWeight(event.target.value))} className="field col-span-2 lg:col-span-1">
+            <option value="">{t('results.allWeights')}</option>
+            {options.weights.map(value => <option key={value} value={value}>{label(value)}</option>)}
+          </select>
+        </div>
+        <p className="mt-3 text-slate" role="status">{t('results.divisions')}: <strong className="text-ink">{filtered.length}</strong></p>
+
+        <div className="mt-8 grid gap-x-16 gap-y-12 lg:grid-cols-[1fr_20rem] xl:grid-cols-[1fr_22rem]">
+          <div className="min-w-0">
+            {filtered.length === 0 ? <p className="py-6 text-xl font-bold">{t('results.noMatchingResults')}</p> : (
+              <ul className="grid items-start gap-x-10 md:grid-cols-2">{filtered.slice(0, shown).map(division => <Division key={division.division} division={division} />)}</ul>
+            )}
+            {filtered.length > shown && <button type="button" onClick={() => setShown(count => count + PAGE)} className="btn btn-ink w-full">{t('season.loadMore')} ({filtered.length - shown})</button>}
+            <Sources urls={sourceUrls} />
           </div>
-        )}
+
+          {summary && (
+            <aside className="space-y-12">
+              {!!summary.top_academies?.length && (
+                <div>
+                  <h3 className="text-2xl font-extrabold">{t('results.topAcademies')}</h3>
+                  <table className="mt-4 w-full text-left">
+                    <thead><tr className="border-b-2 border-ink text-[0.9375rem]">
+                      <th className="sr-only">{t('results.academies')}</th>
+                      {[1, 2, 3].map(place => <th key={place} className="w-10 pb-2 text-center"><span className="sr-only">{t(['results.gold', 'results.silver', 'results.bronze'][place - 1])}</span><MedalDot place={place} /></th>)}
+                    </tr></thead>
+                    <tbody>{summary.top_academies.slice(0, 10).map(academy => (
+                      <tr key={academy.name} className="border-b border-seam">
+                        <td className="py-2.5 pr-3 leading-snug font-bold [overflow-wrap:anywhere]">{academy.name}</td>
+                        {[academy.gold, academy.silver, academy.bronze].map((count, i) => <td key={i} className="text-center tabular-nums">{count}</td>)}
+                      </tr>
+                    ))}</tbody>
+                  </table>
+                </div>
+              )}
+              {golds.length > 0 && (
+                <div>
+                  <h3 className="text-2xl font-extrabold">{t('site.goldsByBelt')}</h3>
+                  <ul className="mt-4 space-y-3">{golds.map(([rank, count]) => (
+                    <li key={rank} className="grid grid-cols-[5.5rem_1fr_2.5rem] items-center gap-3">
+                      <span className="font-semibold">{beltName(rank)}</span>
+                      <span className="h-4 rounded-sm border border-ink/25" style={{ width: `${(count / mostGolds) * 100}%`, background: { white: '#fff', blue: '#1f57c4', purple: '#6b32b0', brown: '#6f4423', black: '#14161c' }[rank] ?? '#9aa0ab' }} />
+                      <span className="text-right font-bold tabular-nums">{count}</span>
+                    </li>
+                  ))}</ul>
+                </div>
+              )}
+            </aside>
+          )}
+        </div>
       </div>
     </section>
+  );
+}
+
+function Sources({ urls }: { urls?: string[] }) {
+  const { t } = useTranslation();
+  if (!urls?.length) return null;
+  return (
+    <p className="mt-6 flex flex-wrap items-center gap-x-5 text-slate">
+      <span>{t('results.sourcedFrom')}</span>
+      {urls.map((url, i) => <a key={url} href={url} target="_blank" rel="noopener noreferrer" className="textlink text-ink">ASJJF.org{urls.length > 1 ? ` (${i + 1})` : ''}<ArrowUpRight size={17} aria-hidden="true" /></a>)}
+    </p>
   );
 }

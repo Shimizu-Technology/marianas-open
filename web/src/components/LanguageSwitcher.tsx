@@ -35,17 +35,17 @@ export default function LanguageSwitcher() {
     }}>
       <button
         onClick={() => setOpen(!open)}
-        className="pressable flex min-h-11 min-w-11 items-center justify-center gap-1.5 px-2 py-1.5 rounded-lg hover:bg-white/5 transition-colors"
+        className="flex min-h-11 min-w-11 items-center justify-center gap-1.5 rounded px-2 hover:bg-ink-3"
         aria-label={`${t('nav.language')}: ${current.label}`}
         aria-expanded={open}
         aria-controls="language-options"
       >
         {CurrentFlag && <CurrentFlag className="w-6 h-[18px]" />}
-        <ChevronDown className={`w-3.5 h-3.5 text-text-muted transition-transform ${open ? 'rotate-180' : ''}`} />
+        <ChevronDown className={`w-3.5 h-3.5 transition-transform ${open ? 'rotate-180' : ''}`} />
       </button>
 
       {open && (
-        <div id="language-options" className="absolute right-0 top-full mt-2 bg-navy-900/95 backdrop-blur-xl border border-white/10 rounded-lg shadow-xl py-1 min-w-[160px] z-50">
+        <div id="language-options" className="absolute right-0 top-full mt-1 z-50 min-w-48 rounded-b bg-white py-2 text-ink shadow-[0_18px_40px_rgb(11_18_51/0.35)]">
           {languages.map((lang) => {
             const Flag = flagComponents[lang.code];
             const isActive = i18n.language === lang.code;
@@ -53,11 +53,9 @@ export default function LanguageSwitcher() {
               <button
                 key={lang.code}
                 onClick={() => { i18n.changeLanguage(lang.code); setOpen(false); }}
-                className={`w-full min-h-11 flex items-center gap-3 px-3 py-2 text-sm transition-colors ${
-                  isActive
-                    ? 'text-gold bg-white/5'
-                    : 'text-text-secondary hover:text-text-primary hover:bg-white/5'
-                }`}
+                lang={lang.code}
+                aria-current={isActive || undefined}
+                className={`flex min-h-11 w-full items-center gap-3 px-5 py-2 text-base font-semibold ${isActive ? 'bg-line' : 'hover:bg-tape'}`}
               >
                 {Flag && <Flag className="w-5 h-[15px]" />}
                 <span>{lang.label}</span>

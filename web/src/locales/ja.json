@@ -906,5 +906,18 @@
     "allReports": "すべてのシーズンレポート",
     "homeEyebrow": "シーズンの振り返り",
     "homeTitle": "{{year}}年シーズンの振り返り"
+  },
+  "site": {
+    "heroAlt": "グアム・マリアナス・オープン2026の試合後、両腕を広げて雄叫びを上げる黒帯選手。",
+    "flagsAlt": "グアム・マリアナス・オープン2026で、各国の旗が並ぶ中、ブラジル国旗を持つ選手。",
+    "placings": "入賞数",
+    "goldsByBelt": "帯別の金メダル数",
+    "feeNow": "現在の登録料",
+    "feeEnded": "終了",
+    "loadProblem": "ページを読み込めませんでした。もう一度お試しください。",
+    "athleteTotal": "大会結果に登録された選手 {{formatted}}人",
+    "eventCount_one": "{{count}}大会",
+    "eventCount_other": "{{count}}大会",
+    "registrationClosed": "登録受付は終了しました"
   }
 }

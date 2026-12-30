@@ -48,7 +48,7 @@ it('links the header to the latest published report on desktop and mobile', asyn
   await act(async () => { render(<MemoryRouter initialEntries={['/reports']}><Header /></MemoryRouter>); });
   const desktop = screen.getByRole('link', { name: 'nav.seasonReport' });
   expect(desktop.getAttribute('href')).toBe('/reports/2031');
-  expect(desktop.className).toContain('text-gold-500');
+  expect(desktop.getAttribute('aria-current')).toBe('page');
   fireEvent.click(screen.getByRole('button', { name: 'nav.toggleMenu' }));
   expect(screen.getAllByRole('link', { name: 'nav.seasonReport' })).toHaveLength(2);
 });
