@@ -56,12 +56,12 @@ describe('official rankings', () => {
   it('folds the filters behind one row that names the division shown', async () => {
     setup();
     await screen.findAllByText('Matched Athlete');
-    const summary = screen.getByRole('button', { name: /Gi · Individual · Male · Adult 18 · Black/ });
+    const summary = screen.getByRole('button', { name: /Gi\s· Individual\s· Male\s· Adult 18\s· Black/ });
     expect(summary.getAttribute('aria-expanded')).toBe('false');
     fireEvent.click(summary);
     expect(summary.getAttribute('aria-expanded')).toBe('true');
     fireEvent.change(screen.getByLabelText('Gender'), { target: { value: 'Female' } });
-    await screen.findByRole('button', { name: /Female · Adult 18 · Blue/ });
+    await screen.findByRole('button', { name: /Female\s· Adult 18\s· Blue/ });
   });
 
   it('cascades gender and age to valid belts and restores filters through browser history', async () => {
