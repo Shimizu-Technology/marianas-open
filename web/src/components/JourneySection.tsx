@@ -17,7 +17,8 @@ import type { Event } from '../services/api';
 import { useTranslatedField } from '../hooks/useTranslatedField';
 import ScrollReveal from './ScrollReveal';
 import { getDateLocale, parseDateLocalSafe } from '../utils/dateLocale';
-import { getRegistrationLinks } from '../utils/registrationLinks';
+import { getRegistrationLinks, isRegistrationOpen } from '../utils/registrationLinks';
+import RegistrationNotice from './RegistrationNotice';
 import { cycleHasMainEvent, eventPhase, getEventCycleYear, getEventDetailsPath } from '../utils/events';
 
 type StopStatus = 'completed' | 'live' | 'next' | 'upcoming' | 'cancelled';
@@ -110,6 +111,10 @@ function JourneyRegistrationLinks({
   t: (key: string) => string;
 }) {
   if (status === 'completed' || status === 'cancelled') return null;
+
+  if (!isRegistrationOpen(event)) {
+    return <RegistrationNotice event={event} className="mt-3 min-h-11 border-t border-white/5 pt-3 text-left text-xs" />;
+  }
 
   const links = getRegistrationLinks(event);
   if (!links.hasAny) return null;

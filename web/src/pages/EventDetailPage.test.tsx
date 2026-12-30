@@ -26,7 +26,8 @@ it('keeps a failed event request retryable at the same URL and only renders 404 
   vi.useFakeTimers()
   vi.mocked(api.getEvents).mockRejectedValue(new Error('private backend error'))
   render(<HelmetProvider><MemoryRouter initialEntries={['/events/valid-event']}><EventsProvider><Routes><Route path="/events/:slug" element={<EventDetailPage />} /></Routes></EventsProvider></MemoryRouter></HelmetProvider>)
-  await act(async () => { await vi.runAllTimersAsync() })
+  // Long enough for every retry. The page also keeps a timer for the next day, which never runs out.
+  await act(async () => { await vi.advanceTimersByTimeAsync(10_000) })
   expect(api.getEvents).toHaveBeenCalledTimes(4)
   expect(screen.getByRole('alert').textContent).toContain('eventDetail.loadErrorMessage')
   expect(screen.queryByText('404')).toBeNull()

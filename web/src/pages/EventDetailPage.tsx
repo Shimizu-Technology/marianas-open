@@ -11,6 +11,7 @@ import ImageWithShimmer from '../components/ImageWithShimmer';
 import QRShare from '../components/QRShare';
 import LoadingSpinner from '../components/LoadingSpinner';
 import EventResultsSection from '../components/EventResultsSection';
+import RegistrationNotice from '../components/RegistrationNotice';
 import SEO from '../components/SEO';
 import NotFoundPage from './NotFoundPage';
 import { useEvents } from '../hooks/useApi';
@@ -694,7 +695,7 @@ export default function EventDetailPage() {
                     <ExternalLink size={14} />
                   </a>
                 )}
-                {registrationLinks.hasDirect ? (
+                {canShowRegistrationActions && (registrationLinks.hasDirect ? (
                   <>
                     {registrationLinks.gi && (
                       <a
@@ -729,9 +730,10 @@ export default function EventDetailPage() {
                     {t('event.registerToCompete', 'Register to Compete')}
                     <ExternalLink size={14} />
                   </a>
-                )}
+                ))}
               </div>
             )}
+            <RegistrationNotice event={mainEvent} className="mt-8 text-lg" />
             {mainEvent && galleryImagesCount > 0 && (
               <Link
                 to={`/events/${mainEvent.slug}/gallery`}
