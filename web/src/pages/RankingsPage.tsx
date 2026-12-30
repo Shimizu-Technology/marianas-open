@@ -76,7 +76,7 @@ export default function RankingsPage() {
     {catalog.data && <section aria-label={t('officialRankings.filters')} className="on-tape">
       <div className="wrap py-3 lg:py-7">
         <button type="button" aria-expanded={choosing} aria-controls="ranking-filters" onClick={() => setChoosing(open => !open)} className="flex min-h-12 w-full items-center gap-3 text-left leading-snug lg:hidden">
-          <span className="min-w-0 flex-1 font-extrabold">{selection.join(' · ')}</span>
+          <span className="min-w-0 flex-1 font-extrabold">{selection.join('\u00a0· ')}</span>
           <span className="flex shrink-0 items-center gap-1.5 font-bold underline decoration-2 underline-offset-4">{t('site.changeFilters')}<ChevronDown size={18} aria-hidden="true" className={choosing ? 'rotate-180' : ''} /></span>
         </button>
         <div id="ranking-filters" className={`${choosing ? 'grid' : 'hidden'} gap-4 pt-3 pb-4 lg:grid lg:items-end lg:gap-5 lg:p-0 ${kind === 'individual' ? 'lg:grid-cols-[7rem_10rem_16rem_1fr]' : 'lg:grid-cols-[7rem_10rem_16rem_16rem]'}`}>
