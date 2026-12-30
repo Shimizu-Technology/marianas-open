@@ -1,5 +1,5 @@
 import { getDateLocale, parseDateLocalSafe } from '../utils/dateLocale';
-import { useState, useEffect, useRef, useCallback } from 'react';
+import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { useModalFocus } from '../hooks/useModalFocus';
@@ -17,8 +17,11 @@ interface GlobalSearchProps {
 interface SearchResults {
   competitors: Competitor[];
   academies: Academy[];
-  events: Event[];
+  /** The words these results answer. */
+  term: string;
 }
+
+const NOTHING_FOUND: SearchResults = { competitors: [], academies: [], term: '' };
 
 const DEBOUNCE_MS = 300;
 const MAX_PER_CATEGORY = 5;
@@ -31,15 +34,23 @@ export default function GlobalSearch({ open, onClose }: GlobalSearchProps) {
   const inputRef = useRef<HTMLInputElement>(null);
   const overlayRef = useRef<HTMLDivElement>(null);
   const [query, setQuery] = useState('');
-  const [results, setResults] = useState<SearchResults>({ competitors: [], academies: [], events: [] });
+  const [found, setFound] = useState<SearchResults>(NOTHING_FOUND);
   const [loading, setLoading] = useState(false);
   const { events: allEvents } = useEvents();
   const [activeIndex, setActiveIndex] = useState(-1);
+  // Events are already on the page, so a new list each day changes them here without asking the server again.
+  const results = useMemo(() => {
+    const term = found.term.toLowerCase();
+    const events = term ? allEvents
+      .filter(e => e.name.toLowerCase().includes(term) || e.city?.toLowerCase().includes(term) || e.country?.toLowerCase().includes(term))
+      .slice(0, MAX_PER_CATEGORY) : [];
+    return { ...found, events };
+  }, [found, allEvents]);
 
   useEffect(() => {
     if (open) {
       setQuery('');
-      setResults({ competitors: [], academies: [], events: [] });
+      setFound(NOTHING_FOUND);
       setActiveIndex(-1);
     }
   }, [open]);
@@ -47,7 +58,7 @@ export default function GlobalSearch({ open, onClose }: GlobalSearchProps) {
   useEffect(() => {
     if (!open || !query.trim()) {
       setActiveIndex(-1);
-      setResults({ competitors: [], academies: [], events: [] });
+      setFound(NOTHING_FOUND);
       setLoading(false);
       return;
     }
@@ -61,29 +72,24 @@ export default function GlobalSearch({ open, onClose }: GlobalSearchProps) {
           api.getAcademies({ search: query.trim(), per_page: String(MAX_PER_CATEGORY) }),
         ]);
 
-        const lowerQ = query.trim().toLowerCase();
-        const filteredEvents = allEvents
-          .filter(e => e.name.toLowerCase().includes(lowerQ) || e.city?.toLowerCase().includes(lowerQ) || e.country?.toLowerCase().includes(lowerQ))
-          .slice(0, MAX_PER_CATEGORY);
-
         if (cancelled) return;
         setActiveIndex(-1);
-        setResults({
+        setFound({
           competitors: compRes.competitors.slice(0, MAX_PER_CATEGORY),
           academies: acadRes.academies.slice(0, MAX_PER_CATEGORY),
-          events: filteredEvents,
+          term: query.trim(),
         });
       } catch {
         if (cancelled) return;
         setActiveIndex(-1);
-        setResults({ competitors: [], academies: [], events: [] });
+        setFound(NOTHING_FOUND);
       } finally {
         if (!cancelled) setLoading(false);
       }
     }, DEBOUNCE_MS);
 
     return () => { cancelled = true; clearTimeout(timer); };
-  }, [query, allEvents, open]);
+  }, [query, open]);
 
   const flatItems = useCallback(() => {
     const items: { type: 'competitor' | 'academy' | 'event'; item: Competitor | Academy | Event }[] = [];

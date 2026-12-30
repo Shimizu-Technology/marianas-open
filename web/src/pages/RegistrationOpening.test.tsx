@@ -129,6 +129,23 @@ it('has no empty registration button beside spectator tickets', async () => {
   expect([...document.querySelectorAll('a')].filter(link => !link.getAttribute('href'))).toEqual([]);
 });
 
+it('keeps the How to Register steps readable before opening day, and links them only once registration opens', async () => {
+  const step = { title: 'Enter on ASJJF', description: 'Pick your division.', url: asjjf(2211), link_label: 'Go to ASJJF' };
+  await open('/events/manila', BEFORE, [{ ...manila, registration_steps: [step] } as Event]);
+  expect(screen.getByText('How to Register')).toBeTruthy();
+  expect(screen.getByText('Pick your division.')).toBeTruthy();
+  expect(screen.queryByText('Go to ASJJF')).toBeNull();
+  expect(linksTo(2211, 2212)).toBe(0);
+  await passMidnight();
+  expect(screen.getByText('Go to ASJJF').closest('a')?.href).toBe(asjjf(2211));
+});
+
+it('has no How to Register section for a step that is only a link', async () => {
+  await open('/events/manila', BEFORE, [{ ...manila, registration_steps: [{ title: '', description: '', url: asjjf(2211) }] } as Event]);
+  expect(screen.queryByText('How to Register')).toBeNull();
+  expect(linksTo(2211, 2212)).toBe(0);
+});
+
 it('says coming soon while staff hold registration back without a later day', async () => {
   await open('/events/manila', '2027-01-02T00:00:00Z', [{ ...manila, registration_not_open: true } as Event]);
   expect(screen.getByText('Registration Coming Soon')).toBeTruthy();
