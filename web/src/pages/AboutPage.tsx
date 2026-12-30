@@ -16,7 +16,7 @@ export default function AboutPage() {
   const org = useOrg();
   const { images, loading } = useSiteImages();
   const heroImage = getImageUrl(images, 'about', '/images/site/win-wide-1440.webp');
-  const featuredImage = getImageUrl(images, 'featured', '/images/site/grip-1280.webp');
+  const featuredImage = getImageUrl(images, 'featured', '/images/site/guard-1280.webp');
   const title = t('about.heroTitle');
   const stats = [
     { value: t('stats.competitors'), label: t('stats.competitorsLabel') },

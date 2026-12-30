@@ -1,14 +1,15 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { CSSProperties } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight, Check } from 'lucide-react';
+import { Check } from 'lucide-react';
 import type { Event } from '../../services/api';
 import { usePublicCopy } from '../../hooks/usePublicCopy';
 import { useTranslatedField } from '../../hooks/useTranslatedField';
-import { eventPhase, getEventCycleYear, getEventDetailsPath, hasEventResults, selectHomeState } from '../../utils/events';
+import { eventPhase, getEventCycleYear, selectHomeState } from '../../utils/events';
 import MatDay from './MatDay';
 import { MAT_SEAMS, matLabel } from './matShapes';
-import { PhaseLabel, RegisterButtons, Stars, useEventDates } from './ui';
+import { EventActions } from './EventActions';
+import { PhaseLabel, Stars, useEventDates } from './ui';
 
 /** The season on the competition mat: pick a stop and the yellow tiles are laid again as its date. */
 export default function SeasonMat({ events, loading, error, retry }: { events: Event[]; loading: boolean; error?: string | null; retry?: () => void }) {
@@ -93,10 +94,7 @@ export default function SeasonMat({ events, loading, error, retry }: { events: E
                 <h3 className="mt-1 text-[1.625rem] leading-[1.15] font-extrabold lg:text-[2.125rem]">{tf(event, 'name')}</h3>
                 <p className="mt-2 text-lg leading-snug">{dates.long(event)}</p>
                 <p className="text-lg leading-snug">{[tf(event, 'venue_name'), tf(event, 'city')].filter(Boolean).join(', ')}</p>
-                {['upcoming', 'live'].includes(phase) && <RegisterButtons event={event} className="mt-5" />}
-                {phase === 'completed' && event.results_count === 0 && <p className="mt-4 font-bold">{t('season.resultsPending')}</p>}
-                {phase === 'completed' && hasEventResults(event) && <Link to={`/events/${event.slug}#results`} className="btn btn-line mt-5">{t('season.latestResults')}</Link>}
-                <Link to={getEventDetailsPath(event)} className="textlink mt-2">{t('journey.viewEvent')}<ArrowRight size={18} aria-hidden="true" /></Link>
+                <EventActions event={event} className="mt-5" />
               </div>
             );
           }) : loading ? <div className="h-64" /> : error && !events.length ? (

@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { feeDeadlineStates, feesHaveEnded, parseFeeDeadline } from './feeDeadline';
+import { feeDeadlineStates, parseFeeDeadline, registrationHasClosed } from './feeDeadline';
 
 const rows = ['Until November 21, 2026', 'Until January 3, 2027', 'Until January 3, 2027', 'Until January 13, 2027'];
 
@@ -24,7 +24,7 @@ it('marks nothing when a deadline or venue cannot be read, and no current fee af
 
 it('says registration is over only when every deadline can be read and has passed', () => {
   const event = { country_code: 'GU', registration_fee_sections: [{ rows: rows.map(deadline => ({ deadline })) }] };
-  expect(feesHaveEnded(event, new Date('2027-01-13T12:00:00Z'))).toBe(false);
-  expect(feesHaveEnded(event, new Date('2027-01-13T14:30:00Z'))).toBe(true);
-  expect(feesHaveEnded({ country_code: 'GU', registration_fee_sections: [] })).toBe(false);
+  expect(registrationHasClosed(event, new Date('2027-01-13T12:00:00Z'))).toBe(false);
+  expect(registrationHasClosed(event, new Date('2027-01-13T14:30:00Z'))).toBe(true);
+  expect(registrationHasClosed({ country_code: 'GU', registration_fee_sections: [] })).toBe(false);
 });

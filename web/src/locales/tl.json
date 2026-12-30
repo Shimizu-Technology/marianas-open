@@ -918,6 +918,9 @@
     "athleteTotal": "{{formatted}} atleta mula sa mga resulta ng torneo",
     "eventCount_one": "{{count}} kaganapan",
     "eventCount_other": "{{count}} kaganapan",
-    "registrationClosed": "Sarado na ang rehistrasyon"
+    "registrationClosed": "Sarado na ang rehistrasyon",
+    "checkAsjjf": "Tingnan sa ASJJF",
+    "checkAsjjfGi": "Tingnan sa ASJJF (Gi)",
+    "checkAsjjfNogi": "Tingnan sa ASJJF (No-Gi)"
   }
 }

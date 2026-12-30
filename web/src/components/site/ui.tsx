@@ -1,13 +1,10 @@
 import type { CSSProperties, ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ArrowLeft, ArrowUpRight, Star } from 'lucide-react';
+import { ArrowLeft, Star } from 'lucide-react';
 import type { Event } from '../../services/api';
 import { usePublicCopy } from '../../hooks/usePublicCopy';
 import { getDateLocale, parseDateLocalSafe } from '../../utils/dateLocale';
-import { getRegistrationLinks } from '../../utils/registrationLinks';
-import { eventPhase } from '../../utils/events';
 import type { EventPhase } from '../../utils/events';
-import { feesHaveEnded } from '../../utils/feeDeadline';
 
 /** Shrinks display type just enough for its longest word, in any of the seven languages, to stay on one line. */
 export function fitWords(text: string, roomFor: number) {
@@ -82,29 +79,6 @@ export function PhaseLabel({ phase, className = '' }: { phase: EventPhase; class
       {phase === 'live' && <span className="size-2.5 rounded-full bg-red-live" aria-hidden="true" />}
       {t(`season.phase.${phase}`)}
     </span>
-  );
-}
-
-/** Gi and No-Gi are separate ASJJF registrations, so each keeps its own button. */
-export function RegisterButtons({ event, tone = 'line', className = '' }: { event: Event; tone?: 'line' | 'ink'; className?: string }) {
-  const { t } = usePublicCopy();
-  const links = getRegistrationLinks(event);
-  const buttons = links.hasDirect
-    ? [{ href: links.gi, label: t('calendar.registerGi') }, { href: links.nogi, label: t('calendar.registerNogi') }]
-    : [{ href: links.legacy, label: t('calendar.register') }];
-  const visible = buttons.filter(link => link.href);
-  if (event.registration_not_open || !visible.length) {
-    if (eventPhase(event) === 'live') return null;
-    return <p className={`font-bold ${className}`}>{t(feesHaveEnded(event) ? 'site.registrationClosed' : 'event.registrationComingSoon')}</p>;
-  }
-  return (
-    <div className={`flex flex-wrap gap-2 sm:gap-3 ${className}`}>
-      {visible.map(link => (
-        <a key={link.href} href={link.href} target="_blank" rel="noopener noreferrer" className={`btn ${tone === 'line' ? 'btn-line' : 'btn-ink'} grow px-3 sm:grow-0 sm:px-5.5`}>
-          {link.label}<ArrowUpRight size={18} aria-hidden="true" />
-        </a>
-      ))}
-    </div>
   );
 }
 

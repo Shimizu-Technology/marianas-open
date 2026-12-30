@@ -918,6 +918,9 @@
     "athleteTotal": "赛事成绩中共有 {{formatted}} 位运动员",
     "eventCount_one": "{{count}} 场赛事",
     "eventCount_other": "{{count}} 场赛事",
-    "registrationClosed": "报名已截止"
+    "registrationClosed": "报名已截止",
+    "checkAsjjf": "前往 ASJJF 查看",
+    "checkAsjjfGi": "前往 ASJJF 查看（道服）",
+    "checkAsjjfNogi": "前往 ASJJF 查看（无道服）"
   }
 }

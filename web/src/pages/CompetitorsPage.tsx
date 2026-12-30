@@ -14,7 +14,7 @@ import { formatNumber } from '../utils/numbers';
 const COUNTRY_CODE_KEYS: Record<string, string> = {
   JP: 'countries.japan', KR: 'countries.southKorea', BR: 'countries.brazil', US: 'countries.unitedStates',
   PH: 'countries.philippines', GU: 'countries.guam', TW: 'countries.taiwan', HK: 'countries.hongKong',
-  MP: 'countries.northernMariana', CN: 'countries.china', FR: 'countries.france', GB: 'countries.unitedKingdom',
+  MP: 'countries.nMarianIslands', CN: 'countries.china', FR: 'countries.france', GB: 'countries.unitedKingdom',
   CA: 'countries.canada', AU: 'countries.australia', PW: 'countries.palau', FM: 'countries.micronesia',
 };
 
@@ -95,6 +95,8 @@ export default function CompetitorsPage() {
 
   useEffect(() => { void fetchCompetitors(1); }, [fetchCompetitors]);
 
+  // From the first letter typed until the new list is in, the old one must not grow.
+  const replacing = loading || searchInput !== search;
   const hasFilters = !!(search || beltFilter || countryFilter);
   const clear = () => { clearTimeout(searchTimer.current); setSearchInput(''); setSearch(''); setBeltFilter(''); setCountryFilter(''); };
 
@@ -148,7 +150,7 @@ export default function CompetitorsPage() {
               <>
                 <ul className="grid gap-x-12 md:grid-cols-2 xl:grid-cols-3">{competitors.map(competitor => <CompetitorRow key={competitor.id} competitor={competitor} />)}</ul>
                 {competitors.length < total && (
-                  <button type="button" onClick={() => void fetchCompetitors(page + 1, true)} disabled={loadingMore} className="btn btn-ink mt-8 w-full disabled:opacity-60">
+                  <button type="button" onClick={() => void fetchCompetitors(page + 1, true)} disabled={replacing || loadingMore} className="btn btn-ink mt-8 w-full disabled:opacity-60">
                     {t('academies.more', { shown: formatNumber(competitors.length, i18n.language), total: formatNumber(total, i18n.language) })}
                   </button>
                 )}

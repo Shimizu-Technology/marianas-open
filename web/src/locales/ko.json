@@ -918,6 +918,9 @@
     "athleteTotal": "대회 결과에 등록된 선수 {{formatted}}명",
     "eventCount_one": "대회 {{count}}개",
     "eventCount_other": "대회 {{count}}개",
-    "registrationClosed": "등록이 마감되었습니다"
+    "registrationClosed": "등록이 마감되었습니다",
+    "checkAsjjf": "ASJJF에서 확인",
+    "checkAsjjfGi": "ASJJF에서 확인 (Gi)",
+    "checkAsjjfNogi": "ASJJF에서 확인 (노기)"
   }
 }

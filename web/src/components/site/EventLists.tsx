@@ -6,11 +6,11 @@ import { usePublicCopy } from '../../hooks/usePublicCopy';
 import { useTranslatedField } from '../../hooks/useTranslatedField';
 import { eventPhase, hasEventResults } from '../../utils/events';
 import { resolveMediaUrl } from '../../utils/images';
-import { PhaseLabel, RegisterButtons, Stars, useEventDates } from './ui';
+import { EventActions } from './EventActions';
+import { PhaseLabel, Stars, useEventDates } from './ui';
 
 /** One stop of the season: the date first, then where, then the two registrations. */
 export function StopRow({ event }: { event: Event }) {
-  const { t } = usePublicCopy();
   const { tf } = useTranslatedField();
   const dates = useEventDates();
   const phase = eventPhase(event);
@@ -38,10 +38,7 @@ export function StopRow({ event }: { event: Event }) {
             <img src={poster} alt="" width={144} height={216} loading="lazy" className="aspect-[2/3] w-full object-contain object-top" />
           </Link>
         )}
-        <div className={`flex flex-wrap items-center gap-x-6 gap-y-1 lg:col-span-1 lg:col-start-2 ${poster ? 'col-span-2' : ''} ${cancelled ? '' : 'mt-5'}`}>
-          {!cancelled && <RegisterButtons event={event} tone="ink" className="w-full sm:w-auto" />}
-          <Link to={path} className="textlink">{t('calendar.details')}<ArrowRight size={18} aria-hidden="true" /></Link>
-        </div>
+        <EventActions event={event} tone="ink" className={`lg:col-span-1 lg:col-start-2 ${poster ? 'col-span-2' : ''} ${cancelled ? '' : 'mt-5'}`} />
       </div>
     </li>
   );

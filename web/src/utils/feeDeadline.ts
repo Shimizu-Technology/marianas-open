@@ -23,11 +23,17 @@ export function feeDeadlineStates(deadlines: string[], countryCode: string | nul
   return (dates as string[]).map(date => date < today ? 'ended' : date === current ? 'now' : 'later');
 }
 
-/**
- * True once every published fee deadline has passed. Only used when no registration link is showing, to say "closed"
- * instead of "coming soon"; a link staff left up is never hidden by this, because ASJJF may have extended the date.
- */
-export function feesHaveEnded(event: { country_code?: string | null; registration_fee_sections?: { rows?: { deadline: string }[] }[] | null }, now = new Date()): boolean {
-  const deadlines = (event.registration_fee_sections ?? []).flatMap(section => (section.rows ?? []).map(row => row.deadline));
-  return !!feeDeadlineStates(deadlines, event.country_code, now)?.every(state => state === 'ended');
+interface ClosingEvent {
+  country_code?: string | null;
+  registration_fee_sections?: { rows?: { deadline: string }[] }[] | null;
+  registration_info_items?: { label: string; value: string }[] | null;
+}
+
+/** True once the published closing day is over at the venue: the last fee deadline or the "Registration closes" line, whichever is later. */
+export function registrationHasClosed(event: ClosingEvent, now = new Date()): boolean {
+  const fees = (event.registration_fee_sections ?? []).flatMap(section => (section.rows ?? []).map(row => row.deadline));
+  const line = (event.registration_info_items ?? []).find(item => /^registration closes?\b/i.test(item.label.trim()));
+  const day = line?.value.match(/[a-z]+ \d{1,2}, \d{4}/i);
+  const closes = day ? [`Until ${day[0]}`] : [];
+  return !!feeDeadlineStates([...fees, ...closes], event.country_code, now)?.every(state => state === 'ended');
 }

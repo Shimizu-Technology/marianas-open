@@ -918,6 +918,9 @@
     "athleteTotal": "大会結果に登録された選手 {{formatted}}人",
     "eventCount_one": "{{count}}大会",
     "eventCount_other": "{{count}}大会",
-    "registrationClosed": "登録受付は終了しました"
+    "registrationClosed": "登録受付は終了しました",
+    "checkAsjjf": "ASJJFで確認",
+    "checkAsjjfGi": "ASJJFで確認 (Gi)",
+    "checkAsjjfNogi": "ASJJFで確認 (No-Gi)"
   }
 }

@@ -71,6 +71,9 @@ export default function TeamsPage() {
 
   useEffect(() => { void fetchAcademies(1); }, [fetchAcademies]);
 
+  // From the first letter typed until the new list is in, the old one must not grow.
+  const replacing = loading || searchInput !== search;
+
   return (
     <>
       <SEO
@@ -99,7 +102,7 @@ export default function TeamsPage() {
               <>
                 <ul className="grid gap-x-12 md:grid-cols-2 xl:grid-cols-3">{academies.map(academy => <AcademyRow key={academy.id} academy={academy} />)}</ul>
                 {academies.length < total && (
-                  <button type="button" onClick={() => void fetchAcademies(page + 1, true)} disabled={loadingMore} className="btn btn-ink mt-8 w-full disabled:opacity-60">
+                  <button type="button" onClick={() => void fetchAcademies(page + 1, true)} disabled={replacing || loadingMore} className="btn btn-ink mt-8 w-full disabled:opacity-60">
                     {t('academies.more', { shown: formatNumber(academies.length, i18n.language), total: formatNumber(total, i18n.language) })}
                   </button>
                 )}

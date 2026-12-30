@@ -10,7 +10,8 @@ import QRShare from '../components/QRShare';
 import FeeTable from '../components/site/FeeTable';
 import MatDay from '../components/site/MatDay';
 import { MAT_SEAMS, matLabel } from '../components/site/matShapes';
-import { PhaseLabel, PhotoOpening, RegisterButtons, SectionTitle, Stars, Unbroken, fitWords } from '../components/site/ui';
+import { Registration, WatchNow } from '../components/site/EventActions';
+import { PhaseLabel, PhotoOpening, SectionTitle, Stars, Unbroken, fitWords, useEventDates } from '../components/site/ui';
 import EventResultsSection from '../components/EventResultsSection';
 import SEO from '../components/SEO';
 import NotFoundPage from './NotFoundPage';
@@ -201,6 +202,7 @@ export default function EventDetailPage() {
   const { images: siteImages } = useSiteImages();
 
   const { tf, tfa } = useTranslatedField();
+  const dates = useEventDates();
 
   const selectedEvents = useMemo(() => {
     const selected = slug ? events.find(e => e.slug === slug) : getCurrentMainEvent(events);
@@ -384,18 +386,8 @@ export default function EventDetailPage() {
     }));
   const galleryImagesCount = mainEvent?.gallery_images_count ?? galleryImages.length;
 
-  const formatEventDate = (event: typeof mainEvent) => {
-    if (!event?.date) return t('event.date');
-    const start = new Date(event.date + 'T00:00:00');
-    const opts: Intl.DateTimeFormatOptions = { month: 'long', day: 'numeric', year: 'numeric' };
-    if (event.end_date && event.end_date !== event.date) {
-      const end = new Date(event.end_date + 'T00:00:00');
-      return new Intl.DateTimeFormat(getDateLocale(i18n.language), opts).formatRange(start, end);
-    }
-    return start.toLocaleDateString(getDateLocale(i18n.language), opts);
-  };
   const shareText = mainEvent
-    ? `${eventName} — ${formatEventDate(mainEvent)} — ${eventVenueName}`
+    ? `${eventName} — ${dates.long(mainEvent)} — ${eventVenueName}`
     : t('event.shareText');
 
   const eventDefaultImage = getImageUrl(siteImages, 'event_default', '', 0) || null;
@@ -406,13 +398,13 @@ export default function EventDetailPage() {
       ? `/events/${slug}`
       : '/events';
   const seoTitle = mainEvent
-    ? `${eventName} ${formatEventDate(mainEvent)}`
+    ? `${eventName} ${dates.long(mainEvent)}`
     : 'Event Details';
   const seoDescription = isCompleted
-    ? t('season.eventRecap', { event: eventName, date: formatEventDate(mainEvent), city: eventCity, country: eventCountry })
+    ? t('season.eventRecap', { event: eventName, date: dates.long(mainEvent), city: eventCity, country: eventCountry })
     : isCancelled
       ? `${eventName}. ${t('season.cancelledDescription')}`
-      : `${eventName} takes place at ${eventVenueName} in ${eventCity}, ${eventCountry} on ${formatEventDate(mainEvent)}.`;
+      : `${eventName} takes place at ${eventVenueName} in ${eventCity}, ${eventCountry} on ${dates.long(mainEvent)}.`;
   const eventSchema = mainEvent ? {
     '@context': 'https://schema.org',
     '@type': 'SportsEvent',
@@ -476,9 +468,7 @@ export default function EventDetailPage() {
     });
   };
 
-  const dateParts = mainEvent.date
-    ? new Intl.DateTimeFormat(getDateLocale(i18n.language), { month: 'long', year: 'numeric' }).formatToParts(new Date(`${mainEvent.date}T00:00:00`))
-    : [];
+  const month = dates.monthParts(mainEvent);
   const mapUrl = mainEvent.latitude && mainEvent.longitude
     ? `https://maps.google.com/?q=${mainEvent.latitude},${mainEvent.longitude}`
     : `https://maps.google.com/?q=${encodeURIComponent(mainEvent.venue_address ? `${mainEvent.venue_address}, ${eventCity}, ${eventCountry}` : `${eventVenueName} ${eventCity} ${eventCountry}`)}`;
@@ -486,7 +476,7 @@ export default function EventDetailPage() {
   const hasFeeSection = registrationFeeSections.length > 0 || registrationInfoItems.length > 0;
   const facts = (
     <>
-      <p className="mt-5 text-xl leading-snug font-bold lg:text-2xl">{formatEventDate(mainEvent)}</p>
+      <p className="mt-5 text-xl leading-snug font-bold lg:text-2xl">{dates.long(mainEvent)}</p>
       <p className="mt-1 text-lg leading-snug">{[eventVenueName, eventCity, eventCountry].filter((part, i, all) => part && all.indexOf(part) === i).join(', ')}</p>
     </>
   );
@@ -545,8 +535,9 @@ export default function EventDetailPage() {
                 </div>
               ) : (
                 <>
-                  <RegisterButtons event={mainEvent} className="mt-6" />
+                  <Registration event={mainEvent} className="mt-6" />
                   <div className="mt-3 flex flex-wrap gap-3">
+                    <WatchNow event={mainEvent} />
                     {canBuySpectatorTickets && <a href={ticketSalesUrl || undefined} target="_blank" rel="noopener noreferrer" onClick={() => trackTicketClick('hero')} className="btn btn-gi">{t('event.buySpectatorTickets', 'Buy Spectator Tickets')}<ArrowUpRight size={18} aria-hidden="true" /></a>}
                     {galleryLink}
                   </div>
@@ -555,8 +546,8 @@ export default function EventDetailPage() {
             </div>
             {mainEvent.date && (
               <div className="event-mat-date" aria-hidden="true">
-                <p className="season-mat-month display" style={{ '--fit': Math.min(1, 12.5 / dateParts.map(part => part.value).join('').length) } as CSSProperties}>
-                  <span>{dateParts.map((part, i) => part.type === 'year' ? <span key={i} className="text-line">{part.value}</span> : part.value)}</span>
+                <p className="season-mat-month display" style={{ '--fit': Math.min(1, 12.5 / month.map(part => part.value).join('').length) } as CSSProperties}>
+                  <span>{month.map((part, i) => part.type === 'year' ? <span key={i} className="text-line">{part.value}</span> : part.value)}</span>
                 </p>
                 <MatDay label={matLabel(mainEvent.date, mainEvent.end_date)} laid={!isCancelled} drop />
               </div>
@@ -595,7 +586,7 @@ export default function EventDetailPage() {
           <section className="on-tape band">
             <div className="wrap">
               <h2 className="text-2xl font-extrabold">{t('season.recap')}</h2>
-              <p className="mt-3 max-w-3xl text-lg text-slate">{t('season.eventRecap', { event: eventName, date: formatEventDate(mainEvent), city: eventCity, country: eventCountry })}</p>
+              <p className="mt-3 max-w-3xl text-lg text-slate">{t('season.eventRecap', { event: eventName, date: dates.long(mainEvent), city: eventCity, country: eventCountry })}</p>
               {eventVenueName && <p className="mt-1 text-lg text-slate">{eventVenueName}</p>}
               <Link to="/events/past" className="textlink mt-3">{t('nav.pastEvents')}<ArrowRight size={18} aria-hidden="true" /></Link>
             </div>
@@ -622,7 +613,7 @@ export default function EventDetailPage() {
                           <FeeTable key={section.title} title={section.title} rows={section.rows ?? []} published={mainEvent.registration_fee_sections?.length === registrationFeeSections.length ? mainEvent.registration_fee_sections[i].rows ?? [] : []} countryCode={mainEvent.country_code} />
                         ))}
                       </div>
-                      <RegisterButtons event={mainEvent} tone="ink" className="mt-7" />
+                      <Registration event={mainEvent} tone="ink" className="mt-7" />
                     </div>
                   )}
                 </div>
@@ -660,7 +651,7 @@ export default function EventDetailPage() {
                     </li>
                   ))}
                 </ol>
-                {registrationFeeSections.length === 0 && <RegisterButtons event={mainEvent} tone="ink" className="mt-8" />}
+                {registrationFeeSections.length === 0 && <Registration event={mainEvent} tone="ink" className="mt-8" />}
               </div>
             </section>
           )}

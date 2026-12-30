@@ -920,6 +920,9 @@
     "eventCount_one": "{{count}} evento",
     "eventCount_many": "{{count}} eventos",
     "eventCount_other": "{{count}} eventos",
-    "registrationClosed": "Inscrições encerradas"
+    "registrationClosed": "Inscrições encerradas",
+    "checkAsjjf": "Consultar a ASJJF",
+    "checkAsjjfGi": "Consultar a ASJJF (Gi)",
+    "checkAsjjfNogi": "Consultar a ASJJF (No-Gi)"
   }
 }

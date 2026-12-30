@@ -918,6 +918,9 @@
     "athleteTotal": "{{formatted}} athletes from tournament results",
     "eventCount_one": "{{count}} event",
     "eventCount_other": "{{count}} events",
-    "registrationClosed": "Registration closed"
+    "registrationClosed": "Registration closed",
+    "checkAsjjf": "Check ASJJF",
+    "checkAsjjfGi": "Check ASJJF (Gi)",
+    "checkAsjjfNogi": "Check ASJJF (No-Gi)"
   }
 }
