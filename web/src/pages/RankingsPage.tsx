@@ -1,18 +1,20 @@
-import { useCallback } from 'react';
+import { useCallback, useState } from 'react';
+import { ArrowUpRight, ChevronDown } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { divisionLabel } from '../components/rankings/divisionLabel';
 import { useSearchParams } from 'react-router-dom';
-import { Trophy } from 'lucide-react';
 import SEO from '../components/SEO';
 import { officialRankingsApi } from '../services/officialRankingsApi';
 import { useRankingRequest } from '../components/rankings/useRankingRequest';
 import DivisionPicker, { selectDivision } from '../components/rankings/DivisionPicker';
 import RankingState from '../components/rankings/RankingState';
-import RankingSource from '../components/rankings/RankingSource';
+import { getDateLocale } from '../utils/dateLocale';
 import RankingEntries from '../components/rankings/RankingEntries';
+import { PageHead } from '../components/site/ui';
 
 export default function RankingsPage() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const [choosing, setChoosing] = useState(false);
   const [filters, setFilters] = useSearchParams();
   const catalog = useRankingRequest(useCallback((signal: AbortSignal) => officialRankingsApi.getLists(signal), []));
   const seasons = catalog.data?.seasons ?? [];
@@ -51,6 +53,10 @@ export default function RankingsPage() {
     setFilters(next);
   }
 
+  const selection = [t(`officialRankings.${discipline}`), t(`officialRankings.${kind}`), ...(kind === 'team' ? (list ? [t(`officialRankings.${list.category}`)] : [])
+    : division ? [division.gender, division.age_group, division.belt].map(value => divisionLabel(value, t)) : [])];
+  const synced = kind === 'individual' && division ? division.last_synced_at : list?.last_synced_at;
+  const syncedAt = synced ? new Date(synced) : null;
   const state = catalog.loading ? 'loading' : catalog.error ? 'error'
     : !list ? 'unavailable' : list.status !== 'available' ? list.status
       : divisions.loading ? 'loading' : divisions.error ? 'error'
@@ -58,51 +64,54 @@ export default function RankingsPage() {
           : kind === 'individual' && division?.status !== 'available' ? division!.status
             : entries.loading ? 'loading' : entries.error ? 'error' : !entries.data?.entries.length ? 'empty' : null;
   const retry = catalog.error ? catalog.retry : divisions.error ? divisions.retry : entries.retry;
-  const buttonClass = 'min-h-11 min-w-0 flex-1 rounded-md px-3 py-2 text-sm font-medium active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-gold-500';
 
-  return <div className="min-h-svh pt-24 pb-20">
+  return <>
     <SEO title={t('officialRankings.seoTitle')} description={t('officialRankings.subtitle')} path="/rankings" image="/images/podium-1.webp" />
-    <div className="mx-auto max-w-6xl px-4 sm:px-6">
-      <header className="mb-7 border-b border-white/10 pb-6">
-        <p className="mb-3 flex items-center gap-2 text-sm font-semibold text-gold-400"><Trophy size={18} aria-hidden="true" />{t('officialRankings.badge')}</p>
-        <h1 className="font-heading text-3xl font-bold sm:text-5xl">{season ? t('officialRankings.title', { year: season }) : t('officialRankings.seoTitle')}</h1>
-        <p className="mt-3 max-w-2xl text-text-secondary">{t('officialRankings.subtitle')}</p>
-        {list && <RankingSource list={list} syncedAt={kind === 'individual' && division ? division.last_synced_at : list.last_synced_at} />}
-      </header>
-      {catalog.data && <section aria-label={t('officialRankings.filters')} className="mb-5 space-y-4 rounded-xl border border-white/10 bg-surface p-4 sm:p-5">
-        <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,2fr)] gap-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)_minmax(0,2fr)]">
-          <label className="text-sm text-text-secondary"><span className="mb-2 block">{t('officialRankings.season')}</span>
-            <select value={season ?? ''} onChange={e => update({ season: e.target.value })} className="min-h-11 w-full rounded-md border border-white/15 bg-dark px-3 text-base text-white">
+    <PageHead tone="mat" title={t('site.rankingsTitle')}>
+      <p className="mt-3 flex min-h-11 flex-wrap items-center gap-x-5 text-[0.9375rem] font-semibold">
+        {season && <span>{t('site.rankingsCredit', { year: season })}</span>}
+        {list && <a href={list.source_url} target="_blank" rel="noopener noreferrer" className="textlink">{t('officialRankings.source')}<ArrowUpRight size={17} aria-hidden="true" /></a>}
+      </p>
+    </PageHead>
+    {catalog.data && <section aria-label={t('officialRankings.filters')} className="on-tape">
+      <div className="wrap py-3 lg:py-7">
+        <button type="button" aria-expanded={choosing} aria-controls="ranking-filters" onClick={() => setChoosing(open => !open)} className="flex min-h-12 w-full items-center gap-3 text-left leading-snug lg:hidden">
+          <span className="min-w-0 flex-1 font-extrabold">{selection.join('\u00a0· ')}</span>
+          <span className="flex shrink-0 items-center gap-1.5 font-bold underline decoration-2 underline-offset-4">{t('site.changeFilters')}<ChevronDown size={18} aria-hidden="true" className={choosing ? 'rotate-180' : ''} /></span>
+        </button>
+        <div id="ranking-filters" className={`${choosing ? 'grid' : 'hidden'} gap-4 pt-3 pb-4 lg:grid lg:items-end lg:gap-5 lg:p-0 ${kind === 'individual' ? 'lg:grid-cols-[7rem_10rem_16rem_1fr]' : 'lg:grid-cols-[7rem_10rem_16rem_16rem]'}`}>
+          <label className="font-semibold"><span className="mb-1.5 block">{t('officialRankings.season')}</span>
+            <select value={season ?? ''} onChange={e => update({ season: e.target.value })} className="field">
               {seasons.map(year => <option key={year} value={year}>{year}</option>)}
             </select>
           </label>
           {([
             { key: 'discipline', value: discipline, options: ['gi', 'nogi'] },
             { key: 'kind', value: kind, options: ['individual', 'team'] },
-          ] as const).map(control => <fieldset key={control.key} className={`min-w-0 ${control.key === 'kind' ? 'col-span-2 sm:col-span-1' : ''}`}><legend className="mb-2 text-sm text-text-secondary">{t(`officialRankings.${control.key}`)}</legend>
-            <div className="flex gap-1 rounded-lg bg-dark p-1">{control.options.map(option => <button key={option} aria-pressed={option === control.value}
-              className={`${buttonClass} ${option === control.value ? 'bg-gold-500/15 text-gold-400' : 'text-text-secondary'}`}
-              onClick={() => update({ [control.key]: option })}>{t(`officialRankings.${option}`)}</button>)}</div>
+          ] as const).map(control => <fieldset key={control.key} className="min-w-0"><legend className="mb-1.5 font-semibold">{t(`officialRankings.${control.key}`)}</legend>
+            <div className="choices bg-white">{control.options.map(option => <button key={option} type="button" aria-pressed={option === control.value} onClick={() => update({ [control.key]: option })}>{t(`officialRankings.${option}`)}</button>)}</div>
           </fieldset>)}
+          {kind === 'team' && categories.length > 1 && <fieldset className="min-w-0"><legend className="mb-1.5 font-semibold">{t('officialRankings.category')}</legend>
+            <div className="choices bg-white">{categories.map(value => <button key={value} type="button" aria-pressed={value === list?.category} onClick={() => update({ category: value })}>{t(`officialRankings.${value}`)}</button>)}</div>
+          </fieldset>}
+          {kind === 'individual' && division && <DivisionPicker divisions={divisions.data!.divisions} selected={division} onChange={update} />}
         </div>
-        {kind === 'team' && categories.length > 1 && <fieldset><legend className="mb-2 text-sm text-text-secondary">{t('officialRankings.category')}</legend>
-          <div className="flex max-w-sm gap-1 rounded-lg bg-dark p-1">{categories.map(value => <button key={value} aria-pressed={value === list?.category}
-            onClick={() => update({ category: value })} className={`${buttonClass} ${value === list?.category ? 'bg-gold-500/15 text-gold-400' : 'text-text-secondary'}`}>{t(`officialRankings.${value}`)}</button>)}</div>
-        </fieldset>}
-        {kind === 'individual' && division && <DivisionPicker divisions={divisions.data!.divisions} selected={division} onChange={update} />}
-      </section>}
-      <section aria-label={t('officialRankings.standings')} aria-busy={state === 'loading'} className="overflow-hidden rounded-xl border border-white/10 bg-surface">
-        {list && <div className="border-b border-white/10 px-4 py-4 sm:px-5">
-          <h2 className="font-heading text-lg font-semibold">{t(`officialRankings.${discipline}`)} · {t(`officialRankings.${kind}`)}{kind === 'team' && ` · ${t(`officialRankings.${list.category}`)}`}</h2>
-          {division && kind === 'individual' && <p className="mt-1 text-sm text-text-secondary">{[division.gender, division.age_group, division.belt].map(value => divisionLabel(value, t)).join(' · ')}</p>}
-        </div>}
+      </div>
+    </section>}
+    <section aria-label={t('officialRankings.standings')} aria-busy={state === 'loading'} className="on-gi">
+      <div className="wrap min-h-[36rem] pt-4 pb-16 lg:pt-10 lg:pb-24">
+        <h2 className={`border-b-2 border-ink pb-3 text-2xl leading-tight font-extrabold md:border-0 md:pb-2 ${list ? '' : 'sr-only'}`}><span className="sr-only lg:not-sr-only">{list ? selection.join(' · ') : t('officialRankings.standings')}</span></h2>
         {state ? <RankingState state={state} retry={retry} /> : <RankingEntries entries={entries.data!.entries} team={kind === 'team'} />}
-        {!entries.error && entries.data && (page > 1 || page * entries.data.per_page < entries.data.total) && <nav aria-label={t('officialRankings.pagination')} className="flex items-center justify-between gap-2 border-t border-white/10 p-4">
-          <button className={`${buttonClass} border border-white/15 disabled:opacity-40`} disabled={page <= 1} onClick={() => update({ page: String(page - 1) })}>{t('officialRankings.previous')}</button>
-          <span className="shrink-0 text-sm text-text-secondary">{t('officialRankings.page', { page })}</span>
-          <button className={`${buttonClass} border border-white/15 disabled:opacity-40`} disabled={page * entries.data.per_page >= entries.data.total} onClick={() => update({ page: String(page + 1) })}>{t('officialRankings.next')}</button>
+        {!entries.error && entries.data && (page > 1 || page * entries.data.per_page < entries.data.total) && <nav aria-label={t('officialRankings.pagination')} className="mt-6 flex items-center justify-between gap-3">
+          <button type="button" className="btn btn-ink disabled:invisible" disabled={page <= 1} onClick={() => update({ page: String(page - 1) })}>{t('officialRankings.previous')}</button>
+          <span className="font-semibold">{t('officialRankings.page', { page })}</span>
+          <button type="button" className="btn btn-ink disabled:invisible" disabled={page * entries.data.per_page >= entries.data.total} onClick={() => update({ page: String(page + 1) })}>{t('officialRankings.next')}</button>
         </nav>}
-      </section>
-    </div>
-  </div>;
+        {list && <div className="mt-10 max-w-2xl text-[0.9375rem] text-slate">
+          <p>{t('officialRankings.subtitle')}</p>
+          <p className="mt-1">{syncedAt && !Number.isNaN(syncedAt.getTime()) ? t('officialRankings.lastSync', { date: syncedAt.toLocaleString(getDateLocale(i18n.language)) }) : t('officialRankings.neverSynced')}</p>
+        </div>}
+      </div>
+    </section>
+  </>;
 }

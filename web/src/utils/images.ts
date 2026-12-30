@@ -2,6 +2,8 @@
  * Image utilities for resolving media URLs from the API.
  */
 
+import type { Event } from '../services/api';
+
 function getApiOrigin(): string {
   const configured = import.meta.env.VITE_API_URL as string | undefined;
   if (configured) {
@@ -42,6 +44,17 @@ const GENERIC_HERO = '/images/venue-crowd.webp';
 /** Get hero image for an event — uses API URL if available, falls back to optional default, then generic */
 export function getEventHeroImage(_slug: string, apiUrl: string | null, adminDefault?: string | null): string {
   return resolveMediaUrl(apiUrl) || adminDefault || GENERIC_HERO;
+}
+
+/**
+ * A picture that really shows this event: one from its own gallery, or its poster. The hero image staff can set is not
+ * used here, because seven pictures from one Guam tournament stand in for twenty events in six cities.
+ */
+export function ownPicture(event: Pick<Event, 'event_gallery_images' | 'poster_image_url'>): { src: string; poster: boolean } | null {
+  const photo = [...(event.event_gallery_images ?? [])].filter(image => image.active && image.thumbnail_url).sort((a, b) => a.sort_order - b.sort_order)[0];
+  if (photo) return { src: resolveMediaUrl(photo.large_url || photo.thumbnail_url)!, poster: false };
+  const poster = resolveMediaUrl(event.poster_image_url);
+  return poster ? { src: poster, poster: true } : null;
 }
 
 /** Organization logo fallback */

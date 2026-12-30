@@ -273,7 +273,11 @@
       "blue": "블루",
       "purple": "퍼플",
       "brown": "브라운",
-      "black": "블랙"
+      "black": "블랙",
+      "gray": "그레이",
+      "yellow": "옐로",
+      "orange": "오렌지",
+      "green": "그린"
     },
     "category": {
       "gi": "Gi",
@@ -906,5 +910,30 @@
     "allReports": "모든 시즌 보고서",
     "homeEyebrow": "시즌 돌아보기",
     "homeTitle": "{{year}} 시즌 돌아보기"
+  },
+  "site": {
+    "heroAlt": "괌 마리아나스 오픈 2026 경기 후 두 팔을 벌리고 포효하는 블랙 벨트 선수.",
+    "flagsAlt": "괌 마리아나스 오픈 2026에서 여러 나라 국기 사이로 브라질 국기를 든 선수.",
+    "placings": "입상 횟수",
+    "goldsByBelt": "벨트별 금메달",
+    "feeNow": "현재 요금",
+    "feeEnded": "종료",
+    "loadProblem": "페이지를 불러오지 못했습니다. 다시 시도해 주세요.",
+    "athleteTotal": "대회 결과에 등록된 선수 {{formatted}}명",
+    "eventCount_one": "대회 {{count}}개",
+    "eventCount_other": "대회 {{count}}개",
+    "registrationClosed": "등록이 마감되었습니다",
+    "checkAsjjf": "ASJJF에서 확인",
+    "checkAsjjfGi": "ASJJF에서 확인 (Gi)",
+    "checkAsjjfNogi": "ASJJF에서 확인 (노기)",
+    "teen": "청소년",
+    "tba": "미정",
+    "rankingsTitle": "Marianas Pro 랭킹",
+    "rankingsCredit": "{{year}} · ASJJF 발표",
+    "searchPrompt": "선수, 팀, 대회",
+    "readReport": "{{year}} 시즌 보고서 읽기",
+    "changeFilters": "변경",
+    "seeDivision": "{{division}} 랭킹 보기",
+    "ceremonyAlt": "괌 마리아나스 오픈 2026 개막식에서 조명을 받는 기수들."
   }
 }

@@ -2,6 +2,7 @@ import { createContext, useContext, useCallback, useEffect, useMemo, useState } 
 import type { ReactNode } from 'react';
 import { api } from '../services/api';
 import type { Event } from '../services/api';
+import { useVenueDays } from '../hooks/useVenueDays';
 
 interface EventsContextValue {
   events: Event[];
@@ -71,9 +72,12 @@ export function EventsProvider({ children }: { children: ReactNode }) {
     };
   }, [loadVersion]);
 
+  // Phases, fees and registration depend on the day. A new list each day makes every page work them out again.
+  const days = useVenueDays();
+  const today = useMemo(() => ({ days, events: [...events] }), [days, events]);
   const value = useMemo(
-    () => ({ events, loading, error, retry }),
-    [events, loading, error, retry],
+    () => ({ events: today.events, loading, error, retry }),
+    [today, loading, error, retry],
   );
 
   return (

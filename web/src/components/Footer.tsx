@@ -1,7 +1,7 @@
+import { Link } from 'react-router-dom';
+import { Instagram, Facebook, Mail, Youtube, Phone } from 'lucide-react';
 import { usePublicLinks } from '../hooks/usePublicLinks';
 import { usePublicCopy } from '../hooks/usePublicCopy';
-import { Link } from 'react-router-dom';
-import { Instagram, Facebook, Mail, Youtube, Phone, Globe } from 'lucide-react';
 import { YOUTUBE_CHANNEL_URL } from '../lib/seo';
 import { useOrg } from '../contexts/OrganizationContext';
 import { resolveMediaUrl } from '../utils/images';
@@ -12,113 +12,57 @@ export default function Footer() {
   const { t } = usePublicCopy();
   const publicLink = usePublicLinks();
   const org = useOrg();
-
   const logoSrc = resolveMediaUrl(org.logo_url) || LOGO_FALLBACK;
+  const social = [
+    { name: 'Instagram', href: org.instagram_url, icon: Instagram },
+    { name: 'Facebook', href: org.facebook_url, icon: Facebook },
+    { name: 'YouTube', href: publicLink('youtube_channel_url', YOUTUBE_CHANNEL_URL), icon: Youtube },
+  ].filter(link => link.href);
+  const pages = [
+    { to: '/calendar', label: t('nav.calendar') },
+    { to: '/events/past', label: t('nav.pastEvents') },
+    { to: '/rankings', label: t('nav.rankings') },
+    { to: '/competitors', label: t('nav.competitors') },
+    { to: '/teams', label: t('nav.teams') },
+    { to: '/about', label: t('nav.about') },
+    { to: '/watch', label: t('nav.watch') },
+    { to: '/rules', label: t('footer.rules') },
+    { to: '/terms', label: t('footer.terms') },
+  ];
 
   return (
-    <footer className="bg-surface border-t border-white/5">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 py-12">
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
-          {/* Brand */}
-          <div className="space-y-4">
-            <div className="flex items-center gap-3">
-              <img src={logoSrc} alt={org.name} className="h-12 w-12 object-contain" />
-              <span className="font-heading font-bold text-lg uppercase tracking-wider">
-                {org.name}
-              </span>
-            </div>
-            <p className="text-text-secondary text-sm max-w-xs">
-              {t('footer.tagline')}
-            </p>
-          </div>
-
-          {/* Social */}
-          <div className="space-y-4">
-            <h4 className="font-heading font-semibold text-sm uppercase tracking-wider text-gold-500">
-              {t('footer.followUs')}
-            </h4>
-            <div className="flex gap-4">
-              {org.instagram_url && (
-                <a
-                  href={org.instagram_url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex min-h-11 min-w-11 items-center justify-center text-text-secondary hover:text-gold-500 transition-colors"
-                 aria-label="Instagram">
-                  <Instagram size={20} />
-                </a>
-              )}
-              {org.facebook_url && (
-                <a
-                  href={org.facebook_url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex min-h-11 min-w-11 items-center justify-center text-text-secondary hover:text-gold-500 transition-colors"
-                 aria-label="Facebook">
-                  <Facebook size={20} />
-                </a>
-              )}
-              <a
-                href={publicLink('youtube_channel_url', YOUTUBE_CHANNEL_URL)}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex min-h-11 min-w-11 items-center justify-center text-text-secondary hover:text-gold-500 transition-colors"
-               aria-label="YouTube">
-                <Youtube size={20} />
-              </a>
-              {org.website_url && (
-                <a
-                  href={org.website_url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex min-h-11 min-w-11 items-center justify-center text-text-secondary hover:text-gold-500 transition-colors"
-                 aria-label="Website">
-                  <Globe size={20} />
-                </a>
-              )}
-            </div>
-          </div>
-
-          {/* Contact */}
-          <div className="space-y-4">
-            <h4 className="font-heading font-semibold text-sm uppercase tracking-wider text-gold-500">
-              {t('footer.contact')}
-            </h4>
-            {org.contact_email && (
-              <a
-                href={`mailto:${org.contact_email}`}
-                className="flex items-center gap-2 text-sm text-text-secondary hover:text-text-primary transition-colors"
-              >
-                <Mail size={16} />
-                {org.contact_email}
-              </a>
-            )}
-            {org.phone && (
-              <a
-                href={`tel:${org.phone.replace(/[^\d+]/g, '')}`}
-                className="flex items-center gap-2 text-sm text-text-secondary hover:text-text-primary transition-colors"
-              >
-                <Phone size={16} />
-                {org.phone}
-              </a>
-            )}
-          </div>
-        </div>
-
-        <div className="mt-12 pt-8 border-t border-white/5 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-text-muted">
-          <p>&copy; {new Date().getFullYear()} {org.name}. {t('footer.rights')}</p>
+    <footer className="on-ink">
+      <div className="wrap grid gap-10 pt-14 pb-10 lg:grid-cols-[1.1fr_1.4fr_1fr] lg:gap-16 lg:pt-20">
+        <div>
           <div className="flex items-center gap-4">
-            <Link to="/rules" className="hover:text-text-secondary transition-colors">
-              {t('footer.rules')}
-            </Link>
-            <span className="text-white/10">|</span>
-            <Link to="/terms" className="hover:text-text-secondary transition-colors">
-              {t('footer.terms')}
-            </Link>
-            <span className="text-white/10">|</span>
-            <a href="https://shimizu-technology.com" target="_blank" rel="noopener noreferrer" className="hover:text-text-secondary transition-colors">{t('footer.builtBy')}</a>
+            <img src={logoSrc} alt="" width={64} height={64} loading="lazy" className="size-16 object-contain" />
+            <span className="display text-2xl">{org.name}</span>
+          </div>
+          <p className="mt-4 max-w-sm text-mist">{t('footer.tagline')}</p>
+        </div>
+
+        <nav aria-label={org.name} className="grid grid-cols-2 gap-x-6 sm:grid-cols-3 lg:content-start">
+          {pages.map(page => <Link key={page.to} to={page.to} className="flex min-h-11 items-center py-1 leading-tight font-semibold hover:underline">{page.label}</Link>)}
+        </nav>
+
+        <div>
+          <h2 className="font-semibold text-mist">{t('footer.contact')}</h2>
+          {org.contact_email && <a href={`mailto:${org.contact_email}`} className="flex min-h-11 items-center gap-2.5 font-semibold break-all hover:underline"><Mail size={19} className="shrink-0" aria-hidden="true" />{org.contact_email}</a>}
+          {org.phone && <a href={`tel:${org.phone.replace(/[^\d+]/g, '')}`} className="flex min-h-11 items-center gap-2.5 font-semibold hover:underline"><Phone size={19} className="shrink-0" aria-hidden="true" />{org.phone}</a>}
+          <h2 className="mt-5 font-semibold text-mist">{t('footer.followUs')}</h2>
+          <div className="-ml-2.5 flex">
+            {social.map(link => (
+              <a key={link.name} href={link.href} target="_blank" rel="noopener noreferrer" aria-label={link.name} className="flex size-12 items-center justify-center hover:text-line">
+                <link.icon size={24} aria-hidden="true" />
+              </a>
+            ))}
           </div>
         </div>
+      </div>
+      <div className="wrap flex flex-col gap-x-8 pb-8 text-[0.9375rem] text-mist sm:flex-row sm:flex-wrap sm:items-center">
+        <p className="py-2 sm:mr-auto">&copy; {new Date().getFullYear()} {org.name}. {t('footer.rights')}</p>
+        <a href="https://shimizu-technology.com" target="_blank" rel="noopener noreferrer" className="flex min-h-11 items-center hover:text-white hover:underline">{t('footer.builtBy')}</a>
+        <Link to="/admin" className="flex min-h-11 items-center hover:text-white hover:underline">{t('nav.admin')}</Link>
       </div>
     </footer>
   );

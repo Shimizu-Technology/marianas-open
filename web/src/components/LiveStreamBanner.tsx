@@ -3,9 +3,11 @@ import { useState } from 'react';
 import { X } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useEvents } from '../hooks/useApi';
+import { useTranslatedField } from '../hooks/useTranslatedField';
 
 export default function LiveStreamBanner() {
   const { t } = useTranslation();
+  const { tf } = useTranslatedField();
   const { events } = useEvents();
   const [dismissed, setDismissed] = useState(false);
 
@@ -14,35 +16,14 @@ export default function LiveStreamBanner() {
   if (!liveEvent || dismissed) return null;
 
   return (
-    <div className="bg-navy-800/95 backdrop-blur-sm border-b border-red-500/20 shadow-lg shadow-black/30">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 py-2 flex items-center justify-between gap-4">
-        <Link
-          to="/watch"
-          className="flex items-center gap-3 min-w-0 flex-1 group"
-        >
-          <span className="flex items-center gap-2 shrink-0">
-            <span className="relative flex h-2.5 w-2.5">
-              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-red-400 opacity-75" />
-              <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-red-500" />
-            </span>
-            <span className="text-xs font-heading font-bold uppercase tracking-widest text-red-400">
-              {t('watch.liveBadge')}
-            </span>
-          </span>
-          <span className="text-sm text-text-secondary truncate group-hover:text-gold-400 transition-colors">
-            {liveEvent.name}
-          </span>
-          <span className="hidden sm:inline text-xs uppercase tracking-wider text-gold-500 font-heading shrink-0">
-            {t('watch.watchNow')} &rarr;
-          </span>
+    <div className="bg-[#c4232b] text-white">
+      <div className="wrap flex items-center gap-3">
+        <Link to="/watch" className="group flex min-h-12 min-w-0 flex-1 flex-wrap items-center gap-x-4 py-2 leading-snug">
+          <span className="font-extrabold">{t('watch.liveNow')}</span>
+          <span className="min-w-0">{tf(liveEvent, 'name')}</span>
+          <span className="font-bold underline underline-offset-4">{t('watch.watchNow')}</span>
         </Link>
-        <button
-          onClick={() => setDismissed(true)}
-          className="shrink-0 p-1 text-text-muted hover:text-text-primary rounded transition-colors"
-          aria-label={t('common.dismiss')}
-        >
-          <X size={14} />
-        </button>
+        <button type="button" onClick={() => setDismissed(true)} className="flex size-11 shrink-0 items-center justify-center" aria-label={t('common.dismiss')}><X size={20} aria-hidden="true" /></button>
       </div>
     </div>
   );

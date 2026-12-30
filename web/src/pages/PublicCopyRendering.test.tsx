@@ -8,14 +8,17 @@ import ja from '../locales/ja.json';
 import AboutPage from './AboutPage';
 import RulesPage from './RulesPage';
 import Footer from '../components/Footer';
-import JourneySection from '../components/JourneySection';
+import CalendarPage from './CalendarPage';
 import { eventEditorFixture } from '../components/admin/event-editor/eventEditorFixtures';
 import { invalidateSiteContentCache } from '../hooks/useSiteContent';
 import { api, type SiteContentMap } from '../services/api';
 
 vi.mock('../services/api', () => ({ api: { getSiteContents: vi.fn() } }));
 vi.mock('../components/SEO', () => ({ default: () => null }));
-vi.mock('../components/ScrollReveal', () => ({ default: ({ children }: { children: React.ReactNode }) => <>{children}</> }));
+vi.mock('../hooks/useApi', () => ({
+  useEvents: () => ({ events: [eventEditorFixture({ date: '2030-01-30', end_date: null, is_main_event: false, status: 'upcoming' })], loading: false }),
+  useOrganization: () => ({ org: null, loading: false }),
+}));
 vi.mock('../hooks/useSiteImages', () => ({ useSiteImages: () => ({ images: [] }), getImageUrl: (_images: unknown, _key: string, fallback: string) => fallback }));
 vi.mock('../contexts/OrganizationContext', () => ({ useOrg: () => ({ name: 'Marianas Open', contact_email: null, phone: null }) }));
 beforeEach(() => { vi.stubGlobal('IntersectionObserver', class { observe() {} unobserve() {} disconnect() {} }); });
@@ -40,9 +43,8 @@ it('renders localized defaults on actual pages without CMS entries and tolerates
   expect(document.querySelector('a[href^="tel:"]')).toBeNull();
   expect(document.querySelector('a[href^="mailto:"]')).toBeNull();
 });
-it('renders the actual Home journey heading and series introduction from staff copy', async () => {
-  Object.defineProperty(window, 'innerWidth', { configurable: true, value: 390 });
-  await setup(<JourneySection events={[eventEditorFixture({ date: '2030-01-30', end_date: null, is_main_event: false, status: 'upcoming' })]} />, { journey_title: values('Staff journey'), journey_subtitleSeries: values('Staff series') });
+it('renders the journey heading and series introduction from staff copy on the calendar', async () => {
+  await setup(<CalendarPage />, { journey_title: values('Staff journey'), journey_subtitleSeries: values('Staff series') });
   expect(await screen.findByRole('heading', { name: 'Staff journey' })).toBeTruthy();
   expect(await screen.findByText('Staff series')).toBeTruthy();
 });

@@ -273,7 +273,11 @@
       "blue": "藍帶",
       "purple": "紫帶",
       "brown": "棕帶",
-      "black": "黑帶"
+      "black": "黑帶",
+      "gray": "灰帶",
+      "yellow": "黃帶",
+      "orange": "橙帶",
+      "green": "綠帶"
     },
     "category": {
       "gi": "Gi",
@@ -906,5 +910,30 @@
     "allReports": "全部賽季報告",
     "homeEyebrow": "賽季回顧",
     "homeTitle": "{{year}}賽季回顧"
+  },
+  "site": {
+    "heroAlt": "2026關島馬里亞納公開賽賽後，一位黑帶選手張開雙臂怒吼。",
+    "flagsAlt": "2026關島馬里亞納公開賽上，一位選手在各國國旗中手持巴西國旗。",
+    "placings": "登上頒獎台次數",
+    "goldsByBelt": "各腰帶金牌數",
+    "feeNow": "目前費用",
+    "feeEnded": "已截止",
+    "loadProblem": "無法載入此頁面，請重試。",
+    "athleteTotal": "賽事成績中共有 {{formatted}} 位運動員",
+    "eventCount_one": "{{count}} 場賽事",
+    "eventCount_other": "{{count}} 場賽事",
+    "registrationClosed": "報名已截止",
+    "checkAsjjf": "前往 ASJJF 查看",
+    "checkAsjjfGi": "前往 ASJJF 查看（道服）",
+    "checkAsjjfNogi": "前往 ASJJF 查看（No-Gi）",
+    "teen": "青少年",
+    "tba": "待定",
+    "rankingsTitle": "Marianas Pro 排名",
+    "rankingsCredit": "{{year}} · ASJJF 發布",
+    "searchPrompt": "運動員、團隊、賽事",
+    "readReport": "閱讀{{year}}賽季報告",
+    "changeFilters": "變更",
+    "seeDivision": "查看{{division}}排名",
+    "ceremonyAlt": "2026關島馬里亞納公開賽開幕式上，聚光燈下的旗手。"
   }
 }

@@ -6,12 +6,14 @@ import { api } from '../services/api';
 import { invalidateSeasonReportStatus, resetSeasonReportStatusForTests } from '../hooks/useSeasonReportStatus';
 
 const events: never[] = [];
+const translated = vi.hoisted(() => ({ tf: () => '' }));
 vi.mock('../hooks/useApi', () => ({ useEvents: () => ({ events }) }));
 vi.mock('../contexts/OrganizationContext', () => ({ useOrg: () => ({ name: 'Marianas Open', logo_url: null }) }));
-vi.mock('../hooks/useTranslatedField', () => ({ useTranslatedField: () => ({ tf: () => '' }) }));
-vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
+vi.mock('../hooks/useTranslatedField', () => ({ useTranslatedField: () => translated }));
+vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key, i18n: { language: 'en' } }) }));
 vi.mock('./LanguageSwitcher', () => ({ default: () => <button>Language</button> }));
 vi.mock('../services/api', () => ({ api: {
+  getSiteContents: async () => ({}),
   getImpactStatus: async () => ({ visible: false }),
   getSeasonReportStatus: vi.fn(async () => ({ visible: false, latest: null })),
   getCompetitors: async () => ({ competitors: [] }),
@@ -48,7 +50,7 @@ it('links the header to the latest published report on desktop and mobile', asyn
   await act(async () => { render(<MemoryRouter initialEntries={['/reports']}><Header /></MemoryRouter>); });
   const desktop = screen.getByRole('link', { name: 'nav.seasonReport' });
   expect(desktop.getAttribute('href')).toBe('/reports/2031');
-  expect(desktop.className).toContain('text-gold-500');
+  expect(desktop.getAttribute('aria-current')).toBe('page');
   fireEvent.click(screen.getByRole('button', { name: 'nav.toggleMenu' }));
   expect(screen.getAllByRole('link', { name: 'nav.seasonReport' })).toHaveLength(2);
 });

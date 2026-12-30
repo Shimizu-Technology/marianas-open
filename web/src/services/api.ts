@@ -255,6 +255,7 @@ export interface Event {
   season_year?: number | null;
   source_event_id?: number | null;
   registration_not_open?: boolean;
+  registration_opens_on?: string | null;
   content_review_required?: boolean;
   asjjf_info_id?: number | null;
   asjjf_info_status?: string | null;
@@ -732,6 +733,8 @@ export interface EventResult {
   placement: number;
   competitor_name: string;
   academy: string | null;
+  academy_id?: number | null;
+  raw_academy?: string | null;
   country_code: string;
   competitor_id: number | null;
   linked_academy_id: number | null;

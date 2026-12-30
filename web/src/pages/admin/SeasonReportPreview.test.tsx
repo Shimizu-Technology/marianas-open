@@ -10,7 +10,6 @@ vi.mock('../../services/api', async (importOriginal) => ({
   api: { admin: { getSeasonReport: vi.fn(), getSeasonReportPdfLink: vi.fn() } },
 }))
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key, i18n: { language: 'en' } }) }))
-vi.mock('../../components/ScrollReveal', () => ({ default: ({ children }: { children: React.ReactNode }) => <>{children}</> }))
 
 const report: SeasonReport = {
   id: 7, year: 2031, title: 'Sample season', subtitle: null, summary: 'Sample intro.', cover_image_url: null, published_at: null,

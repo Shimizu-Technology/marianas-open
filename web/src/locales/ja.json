@@ -273,7 +273,11 @@
       "blue": "青帯",
       "purple": "紫帯",
       "brown": "茶帯",
-      "black": "黒帯"
+      "black": "黒帯",
+      "gray": "グレー帯",
+      "yellow": "黄帯",
+      "orange": "オレンジ帯",
+      "green": "緑帯"
     },
     "category": {
       "gi": "Gi",
@@ -906,5 +910,30 @@
     "allReports": "すべてのシーズンレポート",
     "homeEyebrow": "シーズンの振り返り",
     "homeTitle": "{{year}}年シーズンの振り返り"
+  },
+  "site": {
+    "heroAlt": "グアム・マリアナス・オープン2026の試合後、両腕を広げて雄叫びを上げる黒帯選手。",
+    "flagsAlt": "グアム・マリアナス・オープン2026で、各国の旗が並ぶ中、ブラジル国旗を持つ選手。",
+    "placings": "入賞数",
+    "goldsByBelt": "帯別の金メダル数",
+    "feeNow": "現在の登録料",
+    "feeEnded": "終了",
+    "loadProblem": "ページを読み込めませんでした。もう一度お試しください。",
+    "athleteTotal": "大会結果に登録された選手 {{formatted}}人",
+    "eventCount_one": "{{count}}大会",
+    "eventCount_other": "{{count}}大会",
+    "registrationClosed": "登録受付は終了しました",
+    "checkAsjjf": "ASJJFで確認",
+    "checkAsjjfGi": "ASJJFで確認 (Gi)",
+    "checkAsjjfNogi": "ASJJFで確認 (No-Gi)",
+    "teen": "ティーン",
+    "tba": "未定",
+    "rankingsTitle": "Marianas Proランキング",
+    "rankingsCredit": "{{year}}年 · ASJJF発表",
+    "searchPrompt": "選手、チーム、大会",
+    "readReport": "{{year}}年シーズンレポートを読む",
+    "changeFilters": "変更",
+    "seeDivision": "{{division}}のランキングを見る",
+    "ceremonyAlt": "グアム・マリアナス・オープン2026の開会式で、スポットライトを浴びる旗手たち。"
   }
 }

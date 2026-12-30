@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { Loader2 } from 'lucide-react';
 import SEO from '../components/SEO';
+import { Busy } from '../components/site/ui';
 import SeasonReportView from '../components/reports/SeasonReportView';
 import NotFoundPage from './NotFoundPage';
 import { useTranslatedField } from '../hooks/useTranslatedField';
@@ -39,23 +39,16 @@ export default function SeasonReportPage() {
 
   if (state.status === 'missing') return <NotFoundPage />;
 
-  if (state.status === 'loading') {
-    return (
-      <div className="flex min-h-screen items-center justify-center" role="status">
-        <Loader2 className="h-8 w-8 animate-spin text-gold" aria-hidden="true" />
-        <span className="sr-only">{t('common.loading')}</span>
-      </div>
-    );
-  }
+  if (state.status === 'loading') return <div className="on-gi"><Busy className="min-h-[60rem]" /></div>;
 
   if (state.status === 'error') {
     return (
-      <div className="flex min-h-[70vh] flex-col items-center justify-center px-4 pt-16 text-center">
+      <div className="on-gi">
         <SEO title={`${year} Season Report`} path={`/reports/${year}`} noindex />
-        <p className="max-w-md text-text-secondary" role="alert">{t('reports.loadError')}</p>
-        <button type="button" onClick={() => setAttempt(value => value + 1)} className="mt-6 inline-flex min-h-11 items-center border border-gold-500/30 px-5 py-2 text-sm font-heading font-semibold text-gold-300 hover:bg-gold-500/10">
-          {t('reports.retry')}
-        </button>
+        <div className="wrap min-h-[30rem] py-16">
+          <p className="text-xl font-bold" role="alert">{t('reports.loadError')}</p>
+          <button type="button" onClick={() => setAttempt(value => value + 1)} className="btn btn-ink mt-5">{t('reports.retry')}</button>
+        </div>
       </div>
     );
   }

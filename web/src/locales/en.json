@@ -273,7 +273,11 @@
       "blue": "Blue",
       "purple": "Purple",
       "brown": "Brown",
-      "black": "Black"
+      "black": "Black",
+      "gray": "Gray",
+      "yellow": "Yellow",
+      "orange": "Orange",
+      "green": "Green"
     },
     "category": {
       "gi": "Gi",
@@ -906,5 +910,30 @@
     "allReports": "All season reports",
     "homeEyebrow": "Season in review",
     "homeTitle": "The {{year}} season in review"
+  },
+  "site": {
+    "heroAlt": "A black belt roars with his arms out after a match at the Guam Marianas Open 2026.",
+    "flagsAlt": "An athlete carries the Brazilian flag among national flags at the Guam Marianas Open 2026.",
+    "placings": "Podium finishes",
+    "goldsByBelt": "Gold medals by belt",
+    "feeNow": "Current fee",
+    "feeEnded": "Ended",
+    "loadProblem": "This page could not be loaded. Please try again.",
+    "athleteTotal": "{{formatted}} athletes from tournament results",
+    "eventCount_one": "{{count}} event",
+    "eventCount_other": "{{count}} events",
+    "registrationClosed": "Registration closed",
+    "checkAsjjf": "Check ASJJF",
+    "checkAsjjfGi": "Check ASJJF (Gi)",
+    "checkAsjjfNogi": "Check ASJJF (No-Gi)",
+    "teen": "Teen",
+    "tba": "TBA",
+    "rankingsTitle": "Marianas Pro Rankings",
+    "rankingsCredit": "{{year}} · Published by ASJJF",
+    "searchPrompt": "Athletes, teams, events",
+    "readReport": "Read the {{year}} season report",
+    "changeFilters": "Change",
+    "seeDivision": "Open the ranking for {{division}}",
+    "ceremonyAlt": "Flag bearers in the spotlight at the opening ceremony of the Guam Marianas Open 2026."
   }
 }

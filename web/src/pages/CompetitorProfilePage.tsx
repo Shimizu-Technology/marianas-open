@@ -1,39 +1,20 @@
-import { getDateLocale, parseDateLocalSafe } from '../utils/dateLocale';
-import { formatNumber } from '../utils/numbers';
-import CountryFlag from '../components/CountryFlag';
 import { useState, useEffect } from 'react';
-import { useSearchParams, useParams, useNavigate, Link } from 'react-router-dom';
+import { useSearchParams, useParams, Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { motion, MotionConfig } from 'framer-motion';
-import { ArrowLeft, Medal, Award, MapPin, Users, Calendar, Instagram, Youtube } from 'lucide-react';
-import { api } from '../services/api';
-import type { CompetitorProfile, CompetitorDetail } from '../services/api';
+import { ArrowUpRight } from 'lucide-react';
+import CountryFlag from '../components/CountryFlag';
 import SEO from '../components/SEO';
 import CompetitorStandings from '../components/rankings/CompetitorStandings';
+import Belt from '../components/site/Belt';
+import DivisionName from '../components/site/DivisionName';
+import { MedalTotals, Placement } from '../components/site/Medals';
+import { BackLink, Busy } from '../components/site/ui';
+import { api } from '../services/api';
+import type { CompetitorProfile, CompetitorDetail } from '../services/api';
+import { getDateLocale, parseDateLocalSafe } from '../utils/dateLocale';
+import { beltName } from '../utils/labels';
 
-const PLACEMENT_STYLE: Record<number, { key: string; className: string }> = {
-  1: { key: 'competitorProfile.gold', className: 'bg-yellow-500/20 text-yellow-400 border border-yellow-500/30' },
-  2: { key: 'competitorProfile.silver', className: 'bg-gray-400/20 text-gray-300 border border-gray-400/30' },
-  3: { key: 'competitorProfile.bronze', className: 'bg-amber-700/20 text-amber-500 border border-amber-600/30' },
-};
-
-const BELT_STYLES: Record<string, { bg: string; text: string; ring: string }> = {
-  white:  { bg: 'bg-white/90',     text: 'text-gray-900', ring: 'ring-white/30' },
-  blue:   { bg: 'bg-blue-600',     text: 'text-white',    ring: 'ring-blue-500/30' },
-  purple: { bg: 'bg-purple-600',   text: 'text-white',    ring: 'ring-purple-500/30' },
-  brown:  { bg: 'bg-amber-800',    text: 'text-white',    ring: 'ring-amber-700/30' },
-  black:  { bg: 'bg-gray-900',     text: 'text-white',    ring: 'ring-gray-700/30' },
-};
-
-function BeltBadge({ rank }: { rank: string }) {
-  const { t } = useTranslation();
-  const s = BELT_STYLES[rank] || BELT_STYLES.white;
-  return (
-    <span className={`inline-flex items-center px-2.5 py-1 text-xs font-semibold uppercase tracking-wider ${s.bg} ${s.text} ring-1 ${s.ring}`}>
-      {t(`watch.belt.${rank}`, rank)}
-    </span>
-  );
-}
+const PLACES = ['', 'competitorProfile.gold', 'competitorProfile.silver', 'competitorProfile.bronze'];
 
 type UnifiedProfile = {
   name: string;
@@ -94,7 +75,6 @@ export default function CompetitorProfilePage() {
   const { t, i18n } = useTranslation();
   const { id } = useParams<{ id: string }>();
   const [searchParams] = useSearchParams();
-  const navigate = useNavigate();
   const name = searchParams.get('name') || '';
   const resultId = searchParams.get('result_id') || '';
   const [profile, setProfile] = useState<UnifiedProfile | null>(null);
@@ -117,187 +97,72 @@ export default function CompetitorProfilePage() {
 
   const seoPath = id ? `/competitors/${id}` : resultId ? `/competitors/profile?result_id=${encodeURIComponent(resultId)}` : name ? `/competitors/profile?name=${encodeURIComponent(name)}` : '/competitors/profile';
 
-  return (
-    <MotionConfig reducedMotion="user">
-      <div className="min-h-screen bg-dark pt-24 pb-16">
-        <SEO
-          title={profile ? `${profile.name} Profile` : 'Competitor Profile'}
-          description={profile ? `Competitive history and results for ${profile.name} at Marianas Open events.` : 'Competitor profile and event results.'}
-          path={seoPath}
-          image="/images/podium-2.webp"
-          noindex
-        />
-        <div className="max-w-5xl mx-auto px-4 sm:px-6">
-          <button
-            onClick={() => window.history.length > 1 ? navigate(-1) : navigate('/competitors')}
-            className="inline-flex items-center gap-2 text-text-muted hover:text-white transition-colors mb-6"
-          >
-            <ArrowLeft size={16} />
-            {t('common.back')}
-          </button>
+  const links = profile ? [
+    { href: profile.instagram_url, label: 'Instagram' },
+    { href: profile.youtube_url, label: 'YouTube' },
+  ].filter(link => link.href) : [];
 
-          {loading && (
-            <div className="flex justify-center py-20">
-              <div className="h-8 w-8 border-2 border-gold-500 border-t-transparent rounded-full animate-spin" />
+  return (
+    <>
+      <SEO
+        title={profile ? `${profile.name} Profile` : 'Competitor Profile'}
+        description={profile ? `Competitive history and results for ${profile.name} at Marianas Open events.` : 'Competitor profile and event results.'}
+        path={seoPath}
+        image="/images/podium-2.webp"
+        noindex
+      />
+      <header className="on-ink">
+        <div className="wrap min-h-[24rem] pt-5 pb-10 lg:pt-8 lg:pb-14">
+          <BackLink fallback="/competitors" />
+          {error && !loading && <h1 className="mt-6 text-3xl font-extrabold">{error}</h1>}
+          {profile && !loading && (
+            <div className="mt-4 grid gap-8 lg:grid-cols-[1fr_auto] lg:items-end">
+              <div className="flex min-w-0 flex-col gap-5 sm:flex-row sm:items-end lg:gap-8">
+                {profile.photo_url && <img src={profile.photo_url} alt={profile.name} width={176} height={176} className="size-36 shrink-0 rounded bg-ink-2 object-cover lg:size-44" />}
+                <div className="min-w-0">
+                  <h1 className="text-[2.25rem] leading-[1.05] font-extrabold tracking-tight [overflow-wrap:anywhere] lg:text-6xl">{profile.name}</h1>
+                  {profile.academy && (
+                    <p className="mt-3 text-xl font-semibold">
+                      {profile.academy_slug ? <Link to={`/teams/${profile.academy_slug}`} className="inline-flex min-h-11 items-center underline decoration-2 underline-offset-4 hover:text-line">{profile.academy}</Link> : profile.academy}
+                    </p>
+                  )}
+                  <p className="mt-2 flex flex-wrap items-center gap-x-5 gap-y-1 text-lg text-mist">
+                    {profile.country_code && <CountryFlag code={profile.country_code} className="h-5 w-7" />}
+                    {profile.belt_rank && <span className="inline-flex items-center gap-2"><Belt rank={profile.belt_rank} />{beltName(profile.belt_rank, t)}</span>}
+                    <span>{t('site.eventCount', { count: profile.events_competed })}</span>
+                  </p>
+                  {links.length > 0 && <p className="mt-1 flex flex-wrap gap-x-6">{links.map(link => <a key={link.label} href={link.href!} target="_blank" rel="noopener noreferrer" className="textlink">{link.label}<ArrowUpRight size={17} aria-hidden="true" /></a>)}</p>}
+                </div>
+              </div>
+              <MedalTotals gold={profile.gold} silver={profile.silver} bronze={profile.bronze} />
             </div>
           )}
-
-          {error && !loading && (
-            <div className="text-center py-20 text-text-muted">{error}</div>
-          )}
-
-          {profile && !loading && (
-            <motion.div
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.4 }}
-            >
-              <div className="bg-surface border border-white/5 rounded-xl p-6 mb-6">
-                <div className="flex items-start justify-between">
-                  <div className="flex items-start gap-4">
-                    {profile.photo_url ? (
-                      <img src={profile.photo_url} alt={profile.name}
-                        className="w-16 h-16 object-cover rounded-lg shrink-0" />
-                    ) : (
-                      <div className="w-16 h-16 bg-white/5 rounded-lg flex items-center justify-center shrink-0">
-                        <span className="text-2xl font-heading font-bold text-white/10">
-                          {profile.name.split(' ').map(n => n[0]).join('').slice(0, 2)}
-                        </span>
-                      </div>
-                    )}
-                    <div>
-                      <h1 className="text-2xl sm:text-3xl font-bold text-white mb-2">
-                        {profile.name}
-                      </h1>
-                      <div className="flex flex-wrap gap-4 text-sm text-text-secondary">
-                        {profile.academy && (
-                          <span className="flex items-center gap-1.5">
-                            <Users size={14} className="text-text-muted" />
-                            {profile.academy_slug ? (
-                              <Link to={`/teams/${profile.academy_slug}`} className="hover:text-gold transition-colors">
-                                {profile.academy}
-                              </Link>
-                            ) : (
-                              profile.academy
-                            )}
-                          </span>
-                        )}
-                        {profile.country_code && (
-                          <span className="flex items-center gap-1.5">
-                            <MapPin size={14} className="text-text-muted" />
-                            <CountryFlag code={profile.country_code} />
-                            {profile.country_code}
-                          </span>
-                        )}
-                        <span className="flex items-center gap-1.5">
-                          <Calendar size={14} className="text-text-muted" />
-                          {profile.events_competed} {t('competitorProfile.eventsCompeted')}
-                        </span>
-                      </div>
-                    </div>
-                  </div>
-                  {profile.belt_rank && <BeltBadge rank={profile.belt_rank} />}
-                </div>
-
-                {profile.bio && (
-                  <p className="text-sm text-text-secondary leading-relaxed mt-4">{profile.bio}</p>
-                )}
-
-                {(profile.instagram_url || profile.youtube_url) && (
-                  <div className="flex items-center gap-3 mt-4 pt-4 border-t border-white/5">
-                    {profile.instagram_url && (
-                      <a href={profile.instagram_url} target="_blank" rel="noopener noreferrer"
-                        className="flex items-center gap-2 text-sm text-text-secondary hover:text-gold transition-colors">
-                        <Instagram size={16} /> Instagram
-                      </a>
-                    )}
-                    {profile.youtube_url && (
-                      <a href={profile.youtube_url} target="_blank" rel="noopener noreferrer"
-                        className="flex items-center gap-2 text-sm text-text-secondary hover:text-gold transition-colors">
-                        <Youtube size={16} /> YouTube
-                      </a>
-                    )}
-                  </div>
-                )}
-              </div>
-
-              <div className="grid grid-cols-3 gap-3 mb-6">
-                <StatCard icon={<Medal size={20} className="text-yellow-400" />} label={t('competitorProfile.gold')} value={profile.gold} />
-                <StatCard icon={<Medal size={20} className="text-gray-300" />} label={t('competitorProfile.silver')} value={profile.silver} />
-                <StatCard icon={<Award size={20} className="text-amber-500" />} label={t('competitorProfile.bronze')} value={profile.bronze} />
-              </div>
-
-              <CompetitorStandings competitorId={id ? Number(id) : undefined} />
-
-              <div className="bg-surface border border-white/5 rounded-xl overflow-hidden">
-                <div className="p-4 border-b border-white/5">
-                  <h2 className="text-lg font-semibold text-white">{t('officialRankings.medalHistory')}</h2>
-                </div>
-                <div className="overflow-x-auto">
-                  <table className="w-full text-sm">
-                    <thead>
-                      <tr className="text-text-muted text-left border-b border-white/5">
-                        <th className="p-3 font-medium">{t('competitorProfile.event')}</th>
-                        <th className="p-3 font-medium">{t('competitorProfile.division')}</th>
-                        <th className="p-3 font-medium">{t('competitorProfile.placement')}</th>
-                        <th className="p-3 font-medium">{t('competitorProfile.beltRank')}</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {profile.results.map((r, i) => {
-                        const badge = PLACEMENT_STYLE[r.placement];
-                        return (
-                          <motion.tr
-                            key={`${r.event_slug}-${r.division}-${i}`}
-                            initial={{ opacity: 0 }}
-                            animate={{ opacity: 1 }}
-                            transition={{ delay: i * 0.03 }}
-                            className="border-b border-white/[0.03] last:border-0 hover:bg-white/[0.02] transition-colors"
-                          >
-                            <td className="p-3">
-                              <Link
-                                to={`/events/${r.event_slug}`}
-                                className="text-gold-400 hover:text-gold-300 transition-colors"
-                              >
-                                {r.event_name}
-                              </Link>
-                              {r.event_date && (
-                                <div className="text-xs text-text-muted mt-0.5">{parseDateLocalSafe(r.event_date).toLocaleDateString(getDateLocale(i18n.language), { year: 'numeric', month: 'long', day: 'numeric' })}</div>
-                              )}
-                            </td>
-                            <td className="p-3 text-text-secondary">{r.division}</td>
-                            <td className="p-3">
-                              {badge ? (
-                                <span className={`inline-block px-2 py-0.5 rounded text-xs font-medium ${badge.className}`}>
-                                  {t(badge.key)}
-                                </span>
-                              ) : (
-                                <span className="text-text-muted">#{r.placement}</span>
-                              )}
-                            </td>
-                            <td className="p-3 text-text-secondary">{t(`watch.belt.${r.belt_rank}`, r.belt_rank)}</td>
-                          </motion.tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
-                </div>
-              </div>
-            </motion.div>
-          )}
         </div>
-      </div>
-    </MotionConfig>
-  );
-}
-
-function StatCard({ icon, label, value }: { icon: React.ReactNode; label: string; value: number }) {
-  const { i18n } = useTranslation();
-  return (
-    <div className="bg-surface border border-white/5 rounded-xl p-4 flex flex-col items-center gap-1">
-      {icon}
-      <span className="text-2xl font-bold text-white">{formatNumber(value, i18n.language)}</span>
-      <span className="text-xs text-text-muted">{label}</span>
-    </div>
+      </header>
+      <section className="on-gi">
+        {loading ? <Busy className="min-h-[50rem]" /> : profile && (
+          <div className="wrap grid gap-14 pt-10 pb-16 lg:grid-cols-[1fr_24rem] lg:gap-16 lg:pt-14 lg:pb-24">
+            <div className="min-w-0">
+              {profile.bio && <p className="mb-10 max-w-3xl text-xl leading-relaxed text-slate">{profile.bio}</p>}
+              <h2 className="border-b-2 border-ink pb-3 text-2xl font-extrabold">{t('officialRankings.medalHistory')}</h2>
+              <ol>
+                {profile.results.map((result, i) => (
+                  <li key={`${result.event_slug}-${result.division}-${i}`} className="flex items-start gap-3.5 border-b border-seam py-4">
+                    <Placement placement={result.placement} />
+                    <div className="min-w-0 flex-1 leading-snug">
+                      <p className="text-lg font-bold"><DivisionName name={result.division} /></p>
+                      <Link to={`/events/${result.event_slug}`} className="flex min-h-11 items-center font-semibold underline underline-offset-4 hover:text-mat">{result.event_name}</Link>
+                      {result.event_date && <p className="text-slate">{parseDateLocalSafe(result.event_date).toLocaleDateString(getDateLocale(i18n.language), { year: 'numeric', month: 'long', day: 'numeric' })}</p>}
+                    </div>
+                    <span className="shrink-0 pt-0.5 text-right font-semibold">{PLACES[result.placement] ? t(PLACES[result.placement]) : `#${result.placement}`}</span>
+                  </li>
+                ))}
+              </ol>
+            </div>
+            <CompetitorStandings competitorId={id ? Number(id) : undefined} divisions={profile.results.map(result => result.division)} />
+          </div>
+        )}
+      </section>
+    </>
   );
 }

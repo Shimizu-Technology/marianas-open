@@ -12,7 +12,6 @@ import type { Video } from '../services/api';
 vi.mock('../components/SEO', () => ({ default: () => null }));
 vi.mock('../components/SocialShare', () => ({ default: () => null }));
 vi.mock('../components/QRShare', () => ({ default: () => null }));
-vi.mock('../components/ScrollReveal', () => ({ default: ({ children }: { children: React.ReactNode }) => <>{children}</> }));
 vi.mock('../hooks/useApi', () => ({ useEvents: () => ({ events: [{ name: 'No videos 2027' }] }) }));
 vi.mock('../services/api', () => ({ api: { getVideos: vi.fn(), getSiteContents: vi.fn().mockResolvedValue({}) } }));
 const i18n = createInstance();
@@ -56,4 +55,14 @@ it('shows an empty library and distinguishes load failures', async () => {
   vi.mocked(api.getVideos).mockRejectedValue(new Error('offline'));
   setup();
   await screen.findByText(en.watch.loadError);
+});
+
+it('keeps the featured videos out of the library until someone searches or filters', async () => {
+  vi.mocked(api.getVideos).mockResolvedValue([1, 2, 3, 4, 5, 6, 7].map(id => ({ ...video(id, 'Copa 2026', '2026-01-31'), featured: id <= 5 })));
+  setup();
+  await screen.findByText('Match 7');
+  const titles = () => screen.getAllByText(/^Match \d/).map(node => node.textContent);
+  expect(titles()).toEqual(['Match 1', 'Match 2', 'Match 3', 'Match 4', 'Match 5', 'Match 6', 'Match 7']);
+  fireEvent.change(screen.getByPlaceholderText(en.watch.searchPlaceholder), { target: { value: 'Match 2' } });
+  expect(titles().filter(title => title === 'Match 2')).toHaveLength(2);
 });
