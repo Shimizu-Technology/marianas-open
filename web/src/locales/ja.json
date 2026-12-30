@@ -273,7 +273,11 @@
       "blue": "青帯",
       "purple": "紫帯",
       "brown": "茶帯",
-      "black": "黒帯"
+      "black": "黒帯",
+      "gray": "グレー帯",
+      "yellow": "黄帯",
+      "orange": "オレンジ帯",
+      "green": "緑帯"
     },
     "category": {
       "gi": "Gi",
@@ -921,6 +925,15 @@
     "registrationClosed": "登録受付は終了しました",
     "checkAsjjf": "ASJJFで確認",
     "checkAsjjfGi": "ASJJFで確認 (Gi)",
-    "checkAsjjfNogi": "ASJJFで確認 (No-Gi)"
+    "checkAsjjfNogi": "ASJJFで確認 (No-Gi)",
+    "teen": "ティーン",
+    "tba": "未定",
+    "rankingsTitle": "Marianas Proランキング",
+    "rankingsCredit": "{{year}}年 · ASJJF発表",
+    "searchPrompt": "選手、チーム、大会",
+    "readReport": "{{year}}年シーズンレポートを読む",
+    "changeFilters": "変更",
+    "seeDivision": "{{division}}のランキングを見る",
+    "ceremonyAlt": "グアム・マリアナス・オープン2026の開会式で、スポットライトを浴びる旗手たち。"
   }
 }

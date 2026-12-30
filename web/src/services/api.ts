@@ -733,6 +733,8 @@ export interface EventResult {
   placement: number;
   competitor_name: string;
   academy: string | null;
+  academy_id?: number | null;
+  raw_academy?: string | null;
   country_code: string;
   competitor_id: number | null;
   linked_academy_id: number | null;

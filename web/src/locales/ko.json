@@ -273,7 +273,11 @@
       "blue": "블루",
       "purple": "퍼플",
       "brown": "브라운",
-      "black": "블랙"
+      "black": "블랙",
+      "gray": "그레이",
+      "yellow": "옐로",
+      "orange": "오렌지",
+      "green": "그린"
     },
     "category": {
       "gi": "Gi",
@@ -921,6 +925,15 @@
     "registrationClosed": "등록이 마감되었습니다",
     "checkAsjjf": "ASJJF에서 확인",
     "checkAsjjfGi": "ASJJF에서 확인 (Gi)",
-    "checkAsjjfNogi": "ASJJF에서 확인 (노기)"
+    "checkAsjjfNogi": "ASJJF에서 확인 (노기)",
+    "teen": "청소년",
+    "tba": "미정",
+    "rankingsTitle": "Marianas Pro 랭킹",
+    "rankingsCredit": "{{year}} · ASJJF 발표",
+    "searchPrompt": "선수, 팀, 대회",
+    "readReport": "{{year}} 시즌 보고서 읽기",
+    "changeFilters": "변경",
+    "seeDivision": "{{division}} 랭킹 보기",
+    "ceremonyAlt": "괌 마리아나스 오픈 2026 개막식에서 조명을 받는 기수들."
   }
 }

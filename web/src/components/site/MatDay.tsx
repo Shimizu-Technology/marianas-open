@@ -2,7 +2,6 @@ import { useEffect, useState } from 'react';
 import type { CSSProperties } from 'react';
 import { MAT_TILE, NUMERALS } from './matShapes';
 
-const SLOT = 7;
 const FALL = 360;
 
 type Cell = { key: string; col: number; row: number; on: (label: string) => boolean; delay: number };
@@ -72,9 +71,9 @@ export default function MatDay({ label, laid: wanted, all = [label], drop = fals
       {(!label.includes('–') || all.some(value => !value.includes('–'))) && tiles(SINGLE)}
       {ranges.map(range => {
         const { width, cells } = rangeCells(range);
-        const size = Math.min(0.75, 8.4 / width);
+        // The stylesheet says how much room two days have here, in tiles, and where they start.
         return (
-          <div key={range} className="absolute" style={{ '--tile': `calc(var(--mat-unit) * ${size})`, left: `calc(var(--mat-unit) * ${(SLOT - width * size) / 2})`, top: `calc(var(--mat-unit) * ${(5 - 5 * size) / 2})` } as CSSProperties}>
+          <div key={range} className="mat-range" style={{ '--dots': width } as CSSProperties}>
             {tiles(cells)}
           </div>
         );

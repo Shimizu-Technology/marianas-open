@@ -273,7 +273,11 @@
       "blue": "Azul",
       "purple": "Roxa",
       "brown": "Marrom",
-      "black": "Preta"
+      "black": "Preta",
+      "gray": "Cinza",
+      "yellow": "Amarela",
+      "orange": "Laranja",
+      "green": "Verde"
     },
     "category": {
       "gi": "Gi",
@@ -923,6 +927,15 @@
     "registrationClosed": "Inscrições encerradas",
     "checkAsjjf": "Consultar a ASJJF",
     "checkAsjjfGi": "Consultar a ASJJF (Gi)",
-    "checkAsjjfNogi": "Consultar a ASJJF (No-Gi)"
+    "checkAsjjfNogi": "Consultar a ASJJF (No-Gi)",
+    "teen": "Adolescente",
+    "tba": "A definir",
+    "rankingsTitle": "Rankings Marianas Pro",
+    "rankingsCredit": "{{year}} · Publicado pela ASJJF",
+    "searchPrompt": "Atletas, equipes, eventos",
+    "readReport": "Ler o relatório da temporada {{year}}",
+    "changeFilters": "Alterar",
+    "seeDivision": "Abrir o ranking de {{division}}",
+    "ceremonyAlt": "Porta-bandeiras sob os holofotes na cerimônia de abertura do Guam Marianas Open 2026."
   }
 }

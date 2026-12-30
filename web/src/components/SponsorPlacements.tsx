@@ -26,7 +26,7 @@ export function SponsorLogo({ sponsor, dark = true, className = "h-24 w-36 sm:w-
   );
 }
 
-function PlacementCard({ placement, size = "official" }: { placement: SponsorPlacement; size?: "presenting" | "secondary" | "official" }) {
+function PlacementCard({ placement, size = "official", small = false }: { placement: SponsorPlacement; size?: "presenting" | "secondary" | "official"; small?: boolean }) {
   const { t } = useTranslation();
   const { tf } = useTranslatedField();
   const dialog = useRef<HTMLDialogElement>(null);
@@ -34,7 +34,9 @@ function PlacementCard({ placement, size = "official" }: { placement: SponsorPla
   const [playing, setPlaying] = useState(false);
   const video = sponsorVideo(placement.video_url);
   const sponsor = placement.sponsor;
-  const presenting = size === "presenting";
+  // On an event page a presenting sponsor with nothing to say but its logo gets a plate the size of the logo.
+  const plate = small && size === "presenting" && !placement.headline && !placement.blurb && !video;
+  const presenting = size === "presenting" && !plate;
   useEffect(() => {
     if (playing) dialog.current?.showModal();
     else dialog.current?.close();
@@ -45,7 +47,7 @@ function PlacementCard({ placement, size = "official" }: { placement: SponsorPla
     setPlaying(false);
     trigger.current?.focus();
   };
-  const logo = <SponsorLogo sponsor={sponsor} dark={presenting} className={presenting ? "h-28 w-56 lg:h-36 lg:w-72" : size === "secondary" ? "h-24 [&>img]:w-auto [&>img]:max-w-44" : "h-16 w-full max-w-36 lg:h-20"} />;
+  const logo = <SponsorLogo sponsor={sponsor} dark={presenting || plate} className={plate ? "h-20 w-44 rounded px-4 py-2" : presenting ? "h-28 w-56 lg:h-36 lg:w-72" : size === "secondary" ? `${small ? "h-20" : "h-24"} [&>img]:w-auto [&>img]:max-w-44` : small ? "h-12 w-full max-w-28 lg:h-14" : "h-16 w-full max-w-36 lg:h-20"} />;
   return (
     <article className={presenting ? "on-ink flex flex-col gap-x-14 gap-y-5 rounded px-6 py-9 sm:flex-row sm:flex-wrap sm:items-center lg:flex-nowrap lg:px-14" : "flex w-full max-w-full flex-col items-center gap-3 text-center"}>
       {href ? (
@@ -146,20 +148,20 @@ export function FeaturedSponsorBar({ placements }: { placements: SponsorPlacemen
 export function SponsorTiers({ placements, event = false }: { placements: SponsorPlacement[]; event?: boolean }) {
   const { t } = useTranslation();
   return (
-    <div className="space-y-12">
+    <div className={event ? "flex flex-wrap gap-x-16 gap-y-8" : "space-y-12"}>
       {(["presenting", "secondary", "official"] as const).map((tier) => {
         const items = placements.filter((p) =>
           event ? p.placement_type === "event" && p.display_tier === tier : p.placement_type === tier
         );
         if (!items.length) return null;
         return (
-          <section key={tier} aria-label={t(`sponsorPlacements.${tier}`)}>
-            <h3 className="mb-5 text-lg font-bold">
+          <section key={tier} aria-label={t(`sponsorPlacements.${tier}`)} className={event && tier === "official" ? "w-full" : ""}>
+            <h3 className={event ? "mb-3 font-bold" : "mb-5 text-lg font-bold"}>
               {t(`sponsorPlacements.${tier}`)}
             </h3>
-            <div className={tier === "presenting" ? "grid gap-3" : tier === "secondary" ? "flex flex-wrap items-center gap-x-12 gap-y-6 [&>article]:w-auto" : "grid grid-cols-3 items-center gap-x-6 gap-y-7 sm:grid-cols-4 lg:grid-cols-6 lg:gap-x-12 lg:gap-y-10"}>
+            <div className={tier === "presenting" ? (event ? "flex flex-wrap items-center gap-4 [&>article]:w-auto" : "grid gap-3") : tier === "secondary" ? "flex flex-wrap items-center gap-x-12 gap-y-6 [&>article]:w-auto" : event ? "grid grid-cols-3 items-center gap-x-6 gap-y-5 sm:grid-cols-5 lg:grid-cols-8 lg:gap-x-8" : "grid grid-cols-3 items-center gap-x-6 gap-y-7 sm:grid-cols-4 lg:grid-cols-6 lg:gap-x-12 lg:gap-y-10"}>
               {items.map((p, i) => (
-                <PlacementCard key={p.id ?? i} placement={p} size={tier} />
+                <PlacementCard key={p.id ?? i} placement={p} size={tier} small={event} />
               ))}
             </div>
           </section>

@@ -4,6 +4,7 @@ import { ArrowLeft, Star } from 'lucide-react';
 import type { Event } from '../../services/api';
 import { usePublicCopy } from '../../hooks/usePublicCopy';
 import { getDateLocale, parseDateLocalSafe } from '../../utils/dateLocale';
+import { MAT_SEAMS } from './matShapes';
 import type { EventPhase } from '../../utils/events';
 
 /** Shrinks display type just enough for its longest word, in any of the seven languages, to stay on one line. */
@@ -105,15 +106,19 @@ export function PhotoOpening({ src, srcSet, sizes, alt = '', children }: { src?:
 
 /** The opening of an inside page: a poster title, a line about the page, then whatever the reader came to use. */
 export function PageHead({ title, intro, tone = 'on-gi', children }: { title: string; intro?: ReactNode; tone?: string; children?: ReactNode }) {
-  return (
-    <header className={tone}>
-      <div className="wrap pt-10 pb-8 lg:pt-16 lg:pb-12">
-        <h1 className="display page-title max-w-[19em]" style={{ '--fit': fitWords(title, 8.8) } as CSSProperties}><Unbroken text={title} /></h1>
-        {intro && <div className={`mt-4 max-w-2xl text-lg leading-snug lg:text-xl ${tone === 'on-gi' || tone === 'on-tape' ? 'text-slate' : ''}`}>{intro}</div>}
-        {children}
-      </div>
-    </header>
+  const inside = (
+    <div className="wrap pt-10 pb-8 lg:pt-16 lg:pb-12">
+      <h1 className="display page-title max-w-[19em]" style={{ '--fit': fitWords(title, 8.8) } as CSSProperties}><Unbroken text={title} /></h1>
+      {intro && <div className={`mt-4 max-w-2xl text-lg leading-snug lg:text-xl ${tone === 'on-gi' || tone === 'on-tape' ? 'text-slate' : ''}`}>{intro}</div>}
+      {children}
+    </div>
   );
+  return tone === 'mat' ? <MatHeader>{inside}</MatHeader> : <header className={tone}>{inside}</header>;
+}
+
+/** A page header laid on the competition mat. */
+export function MatHeader({ children }: { children: ReactNode }) {
+  return <header className="mat mat-head" style={{ '--mat-seams': MAT_SEAMS } as CSSProperties}><div className="mat-floor">{children}</div></header>;
 }
 
 /** Holds the page's shape while the first answer is on its way. */

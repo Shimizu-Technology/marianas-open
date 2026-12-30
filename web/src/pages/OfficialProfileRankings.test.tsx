@@ -54,6 +54,31 @@ it('keeps official standings failures retryable independently of medal history',
   await screen.findByText('143.25');
 });
 
+it('leads to the athlete’s own division when the standings cannot be loaded', async () => {
+  vi.mocked(officialRankingsApi.getStandings).mockRejectedValue(new Error('down'));
+  const result = (division: string) => ({ ...competitor.results[0], division });
+  vi.mocked(api.getCompetitor).mockResolvedValue({ ...competitor, results: [result('[GI] Female Purple Adult 18 Light'), result('[GI] Female Blue Adult 18 Light'), result('[NO-GI] Female Purple Adult 18 Open Weight')] });
+  setup(<Routes><Route path="/competitors/:id" element={<CompetitorProfilePage />} /></Routes>, '/competitors/7');
+  await screen.findByRole('alert');
+  const links = screen.getAllByRole('link', { name: /Open the ranking for/ });
+  expect(links.map(link => link.textContent)).toEqual(['Open the ranking for Gi · Female · Adult 18 · Purple', 'Open the ranking for No-Gi · Female · Adult 18 · Purple']);
+  expect(links[0].getAttribute('href')).toBe('/rankings?discipline=gi&kind=individual&gender=Female&age=Adult+18&belt=Purple');
+  expect(document.body.textContent).not.toContain('[GI]');
+  expect(screen.getByText(/Female Purple Adult 18 Light/).textContent).toBe('Female Purple Adult 18 Light Gi');
+});
+
+it('shows 30 athletes of a team, then more on request', async () => {
+  const athletes = Array.from({ length: 65 }, (_, id) => ({ id, full_name: `Athlete ${id}`, belt_rank: 'gray', gold: 0, silver: 0, bronze: 0 }));
+  vi.mocked(api.getAcademy).mockResolvedValue({ name: 'Carbs', slug: 'carbs', gold: 0, silver: 0, bronze: 0, athletes } as unknown as AcademyDetail);
+  setup(<Routes><Route path="/teams/:slug" element={<AcademyPage />} /></Routes>, '/teams/carbs');
+  await screen.findByRole('heading', { name: 'Carbs' });
+  expect(screen.getAllByRole('link', { name: /^Athlete/ })).toHaveLength(30);
+  fireEvent.click(screen.getByRole('button', { name: 'Load more (30 of 65)' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Load more (60 of 65)' }));
+  expect(screen.getAllByRole('link', { name: /^Athlete/ })).toHaveLength(65);
+  expect(screen.queryByRole('button', { name: /Load more/ })).toBeNull();
+});
+
 it('explains absent current-season standings without presenting a zero ranking', async () => {
   vi.mocked(officialRankingsApi.getStandings).mockResolvedValue({ season_year: 2026, standings: [] });
   setup(<CompetitorStandings competitorId={7} />);

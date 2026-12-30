@@ -273,7 +273,11 @@
       "blue": "Blue",
       "purple": "Purple",
       "brown": "Brown",
-      "black": "Black"
+      "black": "Black",
+      "gray": "Gray",
+      "yellow": "Yellow",
+      "orange": "Orange",
+      "green": "Green"
     },
     "category": {
       "gi": "Gi",
@@ -921,6 +925,15 @@
     "registrationClosed": "Registration closed",
     "checkAsjjf": "Check ASJJF",
     "checkAsjjfGi": "Check ASJJF (Gi)",
-    "checkAsjjfNogi": "Check ASJJF (No-Gi)"
+    "checkAsjjfNogi": "Check ASJJF (No-Gi)",
+    "teen": "Teen",
+    "tba": "TBA",
+    "rankingsTitle": "Marianas Pro Rankings",
+    "rankingsCredit": "{{year}} · Published by ASJJF",
+    "searchPrompt": "Athletes, teams, events",
+    "readReport": "Read the {{year}} season report",
+    "changeFilters": "Change",
+    "seeDivision": "Open the ranking for {{division}}",
+    "ceremonyAlt": "Flag bearers in the spotlight at the opening ceremony of the Guam Marianas Open 2026."
   }
 }

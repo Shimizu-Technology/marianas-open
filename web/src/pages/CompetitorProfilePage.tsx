@@ -6,11 +6,13 @@ import CountryFlag from '../components/CountryFlag';
 import SEO from '../components/SEO';
 import CompetitorStandings from '../components/rankings/CompetitorStandings';
 import Belt from '../components/site/Belt';
+import DivisionName from '../components/site/DivisionName';
 import { MedalTotals, Placement } from '../components/site/Medals';
 import { BackLink, Busy } from '../components/site/ui';
 import { api } from '../services/api';
 import type { CompetitorProfile, CompetitorDetail } from '../services/api';
 import { getDateLocale, parseDateLocalSafe } from '../utils/dateLocale';
+import { beltName } from '../utils/labels';
 
 const PLACES = ['', 'competitorProfile.gold', 'competitorProfile.silver', 'competitorProfile.bronze'];
 
@@ -121,12 +123,12 @@ export default function CompetitorProfilePage() {
                   <h1 className="text-[2.25rem] leading-[1.05] font-extrabold tracking-tight [overflow-wrap:anywhere] lg:text-6xl">{profile.name}</h1>
                   {profile.academy && (
                     <p className="mt-3 text-xl font-semibold">
-                      {profile.academy_slug ? <Link to={`/teams/${profile.academy_slug}`} className="underline decoration-2 underline-offset-4 hover:text-line">{profile.academy}</Link> : profile.academy}
+                      {profile.academy_slug ? <Link to={`/teams/${profile.academy_slug}`} className="inline-flex min-h-11 items-center underline decoration-2 underline-offset-4 hover:text-line">{profile.academy}</Link> : profile.academy}
                     </p>
                   )}
                   <p className="mt-2 flex flex-wrap items-center gap-x-5 gap-y-1 text-lg text-mist">
                     {profile.country_code && <CountryFlag code={profile.country_code} className="h-5 w-7" />}
-                    {profile.belt_rank && <span className="inline-flex items-center gap-2"><Belt rank={profile.belt_rank} />{t(`watch.belt.${profile.belt_rank}`, profile.belt_rank)}</span>}
+                    {profile.belt_rank && <span className="inline-flex items-center gap-2"><Belt rank={profile.belt_rank} />{beltName(profile.belt_rank, t)}</span>}
                     <span>{t('site.eventCount', { count: profile.events_competed })}</span>
                   </p>
                   {links.length > 0 && <p className="mt-1 flex flex-wrap gap-x-6">{links.map(link => <a key={link.label} href={link.href!} target="_blank" rel="noopener noreferrer" className="textlink">{link.label}<ArrowUpRight size={17} aria-hidden="true" /></a>)}</p>}
@@ -148,10 +150,8 @@ export default function CompetitorProfilePage() {
                   <li key={`${result.event_slug}-${result.division}-${i}`} className="flex items-start gap-3.5 border-b border-seam py-4">
                     <Placement placement={result.placement} />
                     <div className="min-w-0 flex-1 leading-snug">
-                      <p className="text-lg font-bold">{result.division}</p>
-                      <p className="mt-0.5">
-                        <Link to={`/events/${result.event_slug}`} className="font-semibold underline underline-offset-4 hover:text-mat">{result.event_name}</Link>
-                      </p>
+                      <p className="text-lg font-bold"><DivisionName name={result.division} /></p>
+                      <Link to={`/events/${result.event_slug}`} className="flex min-h-11 items-center font-semibold underline underline-offset-4 hover:text-mat">{result.event_name}</Link>
                       {result.event_date && <p className="text-slate">{parseDateLocalSafe(result.event_date).toLocaleDateString(getDateLocale(i18n.language), { year: 'numeric', month: 'long', day: 'numeric' })}</p>}
                     </div>
                     <span className="shrink-0 pt-0.5 text-right font-semibold">{PLACES[result.placement] ? t(PLACES[result.placement]) : `#${result.placement}`}</span>
@@ -159,7 +159,7 @@ export default function CompetitorProfilePage() {
                 ))}
               </ol>
             </div>
-            <CompetitorStandings competitorId={id ? Number(id) : undefined} />
+            <CompetitorStandings competitorId={id ? Number(id) : undefined} divisions={profile.results.map(result => result.division)} />
           </div>
         )}
       </section>

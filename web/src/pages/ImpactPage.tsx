@@ -1,6 +1,9 @@
 import { useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
+import { ArrowRight } from 'lucide-react'
 import { usePublicCopy } from '../hooks/usePublicCopy'
-import { useSiteContent } from '../hooks/useSiteContent'
+import { useOrg } from '../contexts/OrganizationContext'
+import { useSeasonReportStatus } from '../hooks/useSeasonReportStatus'
 import { getDateLocale } from '../utils/dateLocale'
 import { formatNumber } from '../utils/numbers'
 import { api } from '../services/api'
@@ -17,7 +20,8 @@ const CATEGORY_LABELS: Record<string, string> = {
 
 export default function ImpactPage() {
   const { t, i18n } = usePublicCopy()
-  const { t: sc } = useSiteContent()
+  const org = useOrg()
+  const { latest: report } = useSeasonReportStatus()
   const [data, setData] = useState<ImpactData | null>(null)
   const [loading, setLoading] = useState(true)
 
@@ -30,6 +34,7 @@ export default function ImpactPage() {
 
   const seo = <SEO title="Impact & Transparency" description="See how the Marianas Open impacts tourism, competition, and the community." path="/impact" />
   const money = (value: string | number) => `$${(Number(value) || 0).toLocaleString(getDateLocale(i18n.language))}`
+  const readReport = report && <Link to={`/reports/${report.year}`} className="btn btn-line mt-7">{t('site.readReport', { year: report.year })}<ArrowRight size={19} aria-hidden="true" /></Link>
   const partner = (
     <section className="on-line">
       <div className="wrap flex flex-col items-start gap-6 py-14 lg:flex-row lg:items-center lg:justify-between lg:py-20">
@@ -37,7 +42,7 @@ export default function ImpactPage() {
           <SectionTitle>{t('impact.partnerTitle')}</SectionTitle>
           <p className="mt-4 text-lg">{t('impact.partnerDescription')}</p>
         </div>
-        <a href={`mailto:${sc('sponsor_contact_email', 'info@marianasopen.com')}`} className="btn btn-ink">{t('impact.contact')}</a>
+        <a href={`mailto:${org.contact_email || 'moguam@marianasopen.com'}`} className="btn btn-ink">{t('impact.contact')}</a>
       </div>
     </section>
   )
@@ -45,7 +50,7 @@ export default function ImpactPage() {
   if (loading) return <div className="on-gi">{seo}<Busy /></div>
 
   if (!data || (data.impact_metrics.length === 0 && data.fund_allocations.length === 0)) {
-    return <>{seo}<PageHead title={t('impact.emptyTitle')} intro={t('impact.emptyDescription')} /><div className="on-gi h-6 lg:h-12" />{partner}</>
+    return <>{seo}<PageHead title={t('impact.emptyTitle')} intro={t('impact.emptyDescription')}>{readReport}</PageHead><div className="on-gi h-6 lg:h-12" />{partner}</>
   }
 
   const { roi, impact_metrics: metrics, fund_allocations: allocations } = data
@@ -55,7 +60,7 @@ export default function ImpactPage() {
   return (
     <>
       {seo}
-      <PageHead tone="on-ink" title={`${t('impact.title')} ${t('impact.transparency')}`} intro={t('impact.description')} />
+      <PageHead tone="on-ink" title={`${t('impact.title')} ${t('impact.transparency')}`} intro={t('impact.description')}>{readReport}</PageHead>
 
       {impact > 0 && roi && (
         <section className="bg-mat text-white">

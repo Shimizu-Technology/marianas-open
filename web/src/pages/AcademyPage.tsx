@@ -6,20 +6,26 @@ import CountryFlag from '../components/CountryFlag';
 import SEO from '../components/SEO';
 import Belt from '../components/site/Belt';
 import { MedalCounts, MedalTotals } from '../components/site/Medals';
-import { BackLink, Busy } from '../components/site/ui';
+import { BackLink, Busy, MatHeader } from '../components/site/ui';
 import { api } from '../services/api';
 import type { AcademyDetail } from '../services/api';
+import { formatNumber } from '../utils/numbers';
+import { beltName } from '../utils/labels';
+
+const PAGE = 30;
 
 export default function AcademyPage() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { slug } = useParams<{ slug: string }>();
   const [academy, setAcademy] = useState<AcademyDetail | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [shown, setShown] = useState(PAGE);
 
   useEffect(() => {
     let active = true;
     setAcademy(null);
+    setShown(PAGE);
     setError('');
     if (!slug) { setLoading(false); setError('academies.noSpecified'); return; }
     setLoading(true);
@@ -44,7 +50,7 @@ export default function AcademyPage() {
         path={slug ? `/teams/${slug}` : '/teams'}
         noindex
       />
-      <header className="bg-mat text-white">
+      <MatHeader>
         <div className="wrap min-h-[22rem] pt-5 pb-10 lg:pt-8 lg:pb-14">
           <BackLink fallback="/teams" />
           {error && !loading && <h1 className="mt-6 text-3xl font-extrabold">{t(error)}</h1>}
@@ -64,7 +70,7 @@ export default function AcademyPage() {
             </div>
           )}
         </div>
-      </header>
+      </MatHeader>
       <section className="on-gi">
         {loading ? <Busy className="min-h-[60rem]" /> : academy && (
           <div className="wrap min-h-[24rem] pt-10 pb-16 lg:pt-14 lg:pb-24">
@@ -73,7 +79,7 @@ export default function AcademyPage() {
               <>
                 <h2 className="border-b-2 border-ink pb-3 text-2xl font-extrabold">{t('officialRankings.athletes')}</h2>
                 <ul className="grid gap-x-12 md:grid-cols-2 xl:grid-cols-3">
-                  {academy.athletes.map(athlete => (
+                  {academy.athletes.slice(0, shown).map(athlete => (
                     <li key={athlete.id} className="border-b border-seam">
                       <Link to={`/competitors/${athlete.id}`} className="group flex h-full items-start gap-3.5 py-4">
                         {athlete.photo_url && <img src={athlete.photo_url} alt="" width={48} height={48} loading="lazy" className="size-12 shrink-0 rounded bg-tape object-cover" />}
@@ -83,7 +89,7 @@ export default function AcademyPage() {
                             {athlete.country_code && <span className="mt-0.5"><CountryFlag code={athlete.country_code} className="h-4 w-6" /></span>}
                           </span>
                           <span className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-[0.9375rem]">
-                            {athlete.belt_rank && <span className="inline-flex items-center gap-2 font-semibold"><Belt rank={athlete.belt_rank} />{t(`watch.belt.${athlete.belt_rank}`, athlete.belt_rank)}</span>}
+                            {athlete.belt_rank && <span className="inline-flex items-center gap-2 font-semibold"><Belt rank={athlete.belt_rank} />{beltName(athlete.belt_rank, t)}</span>}
                             <MedalCounts gold={athlete.gold} silver={athlete.silver} bronze={athlete.bronze} />
                           </span>
                         </span>
@@ -91,6 +97,11 @@ export default function AcademyPage() {
                     </li>
                   ))}
                 </ul>
+                {academy.athletes.length > shown && (
+                  <button type="button" onClick={() => setShown(count => count + PAGE)} className="btn btn-ink mt-8 w-full">
+                    {t('academies.more', { shown: formatNumber(shown, i18n.language), total: formatNumber(academy.athletes.length, i18n.language) })}
+                  </button>
+                )}
               </>
             )}
           </div>

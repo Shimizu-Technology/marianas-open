@@ -1,4 +1,3 @@
-import { getDateLocale, parseDateLocalSafe } from '../utils/dateLocale';
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
@@ -9,6 +8,8 @@ import { api } from '../services/api';
 import type { Competitor, Academy, Event } from '../services/api';
 import { useEvents } from '../hooks/useApi';
 import { useTranslatedField } from '../hooks/useTranslatedField';
+import { eventPhase } from '../utils/events';
+import { useEventDates } from './site/ui';
 
 interface GlobalSearchProps {
   open: boolean;
@@ -26,7 +27,8 @@ const MAX_PER_CATEGORY = 5;
 
 export default function GlobalSearch({ open, onClose }: GlobalSearchProps) {
   const navigate = useNavigate();
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
+  const dates = useEventDates();
   const { tf } = useTranslatedField();
   const dialogRef = useRef<HTMLDivElement>(null);
   useModalFocus(open, dialogRef, onClose);
@@ -64,8 +66,11 @@ export default function GlobalSearch({ open, onClose }: GlobalSearchProps) {
         ]);
 
         const lowerQ = query.trim().toLowerCase();
+        // What is coming first, soonest on top, then the finished events, newest on top.
+        const ahead = (e: Event) => ['upcoming', 'live'].includes(eventPhase(e));
         const filteredEvents = allEvents
-          .filter(e => e.name.toLowerCase().includes(lowerQ) || e.city?.toLowerCase().includes(lowerQ) || e.country?.toLowerCase().includes(lowerQ))
+          .filter(e => [e.name, e.city, e.country, tf(e, 'name'), tf(e, 'city'), tf(e, 'country')].some(text => text?.toLowerCase().includes(lowerQ)))
+          .sort((a, b) => Number(ahead(b)) - Number(ahead(a)) || (ahead(a) ? (a.date || '9999').localeCompare(b.date || '9999') : (b.date || '').localeCompare(a.date || '')))
           .slice(0, MAX_PER_CATEGORY);
 
         if (cancelled) return;
@@ -85,13 +90,13 @@ export default function GlobalSearch({ open, onClose }: GlobalSearchProps) {
     }, DEBOUNCE_MS);
 
     return () => { cancelled = true; clearTimeout(timer); };
-  }, [query, allEvents, open]);
+  }, [query, allEvents, open, tf]);
 
   const flatItems = useCallback(() => {
     const items: { type: 'competitor' | 'academy' | 'event'; item: Competitor | Academy | Event }[] = [];
+    results.events.forEach(e => items.push({ type: 'event', item: e }));
     results.competitors.forEach(c => items.push({ type: 'competitor', item: c }));
     results.academies.forEach(a => items.push({ type: 'academy', item: a }));
-    results.events.forEach(e => items.push({ type: 'event', item: e }));
     return items;
   }, [results]);
 
@@ -132,14 +137,14 @@ export default function GlobalSearch({ open, onClose }: GlobalSearchProps) {
   const hasQuery = query.trim().length > 0;
 
   const groups = [
-    { title: t('nav.competitors'), type: 'competitor', start: 0, rows: results.competitors.map(c => ({
+    { title: t('search.events'), type: 'event', start: 0, rows: results.events.map(e => ({
+      key: e.id, item: e as Competitor | Academy | Event, name: tf(e, 'name') || e.name, note: [dates.long(e), tf(e, 'city')].filter(Boolean).join(' · '),
+    })) },
+    { title: t('nav.competitors'), type: 'competitor', start: results.events.length, rows: results.competitors.map(c => ({
       key: c.id, item: c as Competitor | Academy | Event, name: c.full_name, note: [c.academy || t('search.independent'), c.country_code].filter(Boolean).join(' · '),
     })) },
-    { title: t('academies.badge'), type: 'academy', start: results.competitors.length, rows: results.academies.map(a => ({
+    { title: t('academies.badge'), type: 'academy', start: results.events.length + results.competitors.length, rows: results.academies.map(a => ({
       key: a.id, item: a as Competitor | Academy | Event, name: a.name, note: [t('academies.athletes', { count: a.athletes }), a.country_code].filter(Boolean).join(' · '),
-    })) },
-    { title: t('search.events'), type: 'event', start: results.competitors.length + results.academies.length, rows: results.events.map(e => ({
-      key: e.id, item: e as Competitor | Academy | Event, name: tf(e, 'name') || e.name, note: [e.date && parseDateLocalSafe(e.date).toLocaleDateString(getDateLocale(i18n.language), { year: 'numeric', month: 'long', day: 'numeric' }), tf(e, 'city')].filter(Boolean).join(' · '),
     })) },
   ].filter(group => group.rows.length > 0);
 
@@ -167,7 +172,7 @@ export default function GlobalSearch({ open, onClose }: GlobalSearchProps) {
             enterKeyHint="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder={t('search.placeholder')}
+            placeholder={t('site.searchPrompt')}
             className="min-h-12 min-w-0 flex-1 bg-transparent text-lg font-semibold outline-none! placeholder:font-normal placeholder:text-slate"
           />
           <button type="button" aria-label={t('search.close')} onClick={onClose} className="flex size-12 shrink-0 items-center justify-center"><X className="size-6" aria-hidden="true" /></button>

@@ -15,8 +15,8 @@ export default function AboutPage() {
   const { t: sc } = useSiteContent();
   const org = useOrg();
   const { images, loading } = useSiteImages();
-  const heroImage = getImageUrl(images, 'about', '/images/site/win-wide-1440.webp');
-  const featuredImage = getImageUrl(images, 'featured', '/images/site/guard-1280.webp');
+  // The picture staff choose for this page.
+  const chosenImage = getImageUrl(images, 'about', '/images/site/guard-1280.webp');
   const title = t('about.heroTitle');
   const stats = [
     { value: t('stats.competitors'), label: t('stats.competitorsLabel') },
@@ -31,10 +31,10 @@ export default function AboutPage() {
         title="About"
         description="Learn the story of Marianas Open, the international Brazilian Jiu-Jitsu championship built in Guam and connected to competitors across Asia-Pacific."
         path="/about"
-        image={heroImage}
+        image="/images/site/ceremony-1280.webp"
         structuredData={[getOrganizationSchema()]}
       />
-      <PhotoOpening src={loading ? undefined : heroImage}>
+      <PhotoOpening src="/images/site/ceremony-800.webp" srcSet={[480, 800, 1280].map(width => `/images/site/ceremony-${width}.webp ${width}w`).join(', ')} alt={t('site.ceremonyAlt')}>
         <h1 className="display event-title" style={{ '--fit': fitWords(title, 9.5) } as CSSProperties}><Unbroken text={title} /></h1>
         <p className="mt-4 max-w-lg text-lg text-mist lg:text-xl">{t('about.heroSubtitle')}</p>
       </PhotoOpening>
@@ -57,7 +57,7 @@ export default function AboutPage() {
         </div>
       </section>
 
-      <div className="aspect-[3/2] bg-ink-2 lg:aspect-[21/9]">{!loading && <img src={featuredImage} alt="" loading="lazy" className="h-full w-full object-cover" />}</div>
+      <div className="aspect-[3/2] bg-ink-2 lg:aspect-[21/9]">{!loading && <img src={chosenImage} alt="" loading="lazy" className="h-full w-full object-cover" />}</div>
 
       <section className="mat" style={{ '--mat-seams': MAT_SEAMS } as CSSProperties}>
         <div className="mat-floor">

@@ -10,8 +10,10 @@ import { api } from '../services/api';
 import type { EventGalleryImage } from '../services/api';
 import { useEvents } from '../hooks/useApi';
 import { resolveMediaUrl } from '../utils/images';
+import { loadGalleryMix } from '../utils/galleryMix';
 
 const PER_PAGE = 24;
+const withoutRepeats = (images: EventGalleryImage[]) => [...new Map(images.map(image => [image.id, image])).values()];
 const EAGER_IMAGE_COUNT = 4;
 const HIGH_PRIORITY_IMAGE_COUNT = 3;
 const LARGE_PRELOAD_COUNT = 8;
@@ -53,15 +55,16 @@ export default function EventGalleryPage() {
     const loadInitialGallery = async () => {
       try {
         setError('');
-        const galleryResult = await api.getEventGallery(slug, { page: 1, per_page: PER_PAGE });
+        const { first: galleryResult, lead } = await loadGalleryMix(slug, PER_PAGE);
         if (cancelled) return;
 
-        setImages(galleryResult.gallery_images);
+        const opening = withoutRepeats([...lead, ...galleryResult.gallery_images]);
+        setImages(opening);
         setCategories(galleryResult.categories || []);
         setActiveCategory('');
         setTotal(galleryResult.total);
         setPage(1);
-        const requestedIndex = galleryResult.gallery_images.findIndex(image => String(image.id) === requestedPhotoId);
+        const requestedIndex = opening.findIndex(image => String(image.id) === requestedPhotoId);
         setActiveIndex(requestedIndex >= 0 ? requestedIndex : null);
       } catch {
         if (!cancelled) {
@@ -84,7 +87,7 @@ export default function EventGalleryPage() {
     };
   }, [slug, requestedPhotoId]);
 
-  const canLoadMore = images.length < total;
+  const canLoadMore = page * PER_PAGE < total;
   const visibleCategories = categories.filter(category => category.count > 0);
   const activeImage = activeIndex === null ? null : images[activeIndex];
   const activeSrc = activeImage
@@ -115,7 +118,7 @@ export default function EventGalleryPage() {
       const params: Record<string, string | number> = { page: nextPage, per_page: PER_PAGE };
       if (activeCategory) params.category = activeCategory;
       const res = await api.getEventGallery(slug, params);
-      setImages(current => [...current, ...res.gallery_images]);
+      setImages(current => withoutRepeats([...current, ...res.gallery_images]));
       setCategories(res.categories || []);
       setTotal(res.total);
       setPage(nextPage);
@@ -134,10 +137,10 @@ export default function EventGalleryPage() {
     setActiveIndex(null);
     try {
       setError('');
-      const params: Record<string, string | number> = { page: 1, per_page: PER_PAGE };
-      if (category) params.category = category;
-      const res = await api.getEventGallery(slug, params);
-      setImages(res.gallery_images);
+      const { first: res, lead } = category
+        ? { first: await api.getEventGallery(slug, { page: 1, per_page: PER_PAGE, category }), lead: [] }
+        : await loadGalleryMix(slug, PER_PAGE);
+      setImages(withoutRepeats([...lead, ...res.gallery_images]));
       setCategories(res.categories || []);
       setTotal(res.total);
       setPage(1);

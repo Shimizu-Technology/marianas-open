@@ -1,25 +1,25 @@
 import { useEffect, useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { ArrowUpRight, Search } from 'lucide-react';
 import CountryFlag from './CountryFlag';
 import Belt from './site/Belt';
+import DivisionName from './site/DivisionName';
 import { MedalDot, Placement } from './site/Medals';
 import { SectionTitle } from './site/ui';
 import { api } from '../services/api';
 import type { EventResultDivision, EventResultsSummary } from '../services/api';
+import { useAcademyPaths } from '../hooks/useAcademyPaths';
+import { beltName, weightName } from '../utils/labels';
 
 const PAGE = 24;
 const fold = (value: string) => value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 const BELTS = ['white', 'gray', 'yellow', 'orange', 'green', 'blue', 'purple', 'brown', 'black'];
 
-/** "[NO-GI] Male Blue Adult 18 Light" reads better with the discipline set apart. The words stay as ASJJF publishes them. */
-function DivisionName({ name }: { name: string }) {
-  const match = name.match(/^\[(NO-?GI|GI)\]\s*(.+)$/i);
-  if (!match) return <>{name}</>;
-  return <>{match[2]} <span className="font-semibold whitespace-nowrap text-slate">{/no/i.test(match[1]) ? 'No-Gi' : 'Gi'}</span></>;
-}
+/** A result without a linked athlete still has a page, found by the result itself. */
+const athletePath = (result: { id: number; competitor_id: number | null }) => result.competitor_id ? `/competitors/${result.competitor_id}` : `/competitors/profile?result_id=${result.id}`;
 
-function Division({ division }: { division: EventResultDivision }) {
+function Division({ division, academyPath }: { division: EventResultDivision; academyPath: ReturnType<typeof useAcademyPaths> }) {
   const rows = [...division.results].sort((a, b) => a.placement - b.placement);
   return (
     <li className="min-w-0 pb-9">
@@ -28,16 +28,21 @@ function Division({ division }: { division: EventResultDivision }) {
         <span className="min-w-0 [overflow-wrap:anywhere]"><DivisionName name={division.division} /></span>
       </h3>
       <ol>
-        {rows.map(result => (
-          <li key={result.id} className="flex items-center gap-3 border-b border-seam py-2.5">
-            <Placement placement={result.placement} />
-            <div className="min-w-0 flex-1 leading-snug">
-              <p className="font-bold [overflow-wrap:anywhere]">{result.competitor_name}</p>
-              {result.academy && <p className="text-[0.9375rem] text-slate [overflow-wrap:anywhere]">{result.academy}</p>}
-            </div>
-            {result.country_code && <CountryFlag code={result.country_code} className="h-4 w-6" />}
-          </li>
-        ))}
+        {rows.map(result => {
+          const team = academyPath(result.academy_id);
+          return (
+            <li key={result.id} className="flex items-center gap-3 border-b border-seam py-1">
+              <Placement placement={result.placement} />
+              <div className="min-w-0 flex-1 leading-snug">
+                <Link to={athletePath(result)} className="flex min-h-11 items-end pb-1 font-bold underline-offset-4 [overflow-wrap:anywhere] hover:underline">{result.competitor_name}</Link>
+                {result.academy && (team
+                  ? <Link to={team} className="flex min-h-11 items-start pt-0.5 text-[0.9375rem] text-slate underline-offset-4 [overflow-wrap:anywhere] hover:underline">{result.academy}</Link>
+                  : <p className="min-h-11 pt-0.5 text-[0.9375rem] text-slate [overflow-wrap:anywhere]">{result.academy}</p>)}
+              </div>
+              {result.country_code && <CountryFlag code={result.country_code} className="h-4 w-6" />}
+            </li>
+          );
+        })}
       </ol>
     </li>
   );
@@ -105,7 +110,10 @@ export default function EventResultsSection({ eventSlug, sourceUrls, onReady }: 
   }, [results, search, belt, gender, weight]);
 
   const label = (value: string) => value.replace(/[_-]+/g, ' ').replace(/^\w/, char => char.toUpperCase());
-  const beltName = (value: string) => t(`watch.belt.${value.toLowerCase()}`, label(value));
+  // The summary only names its academies, so their numbers come from the results themselves.
+  const academyIds = useMemo(() => new Map(results.flatMap(division => division.results).flatMap(row => row.academy_id
+    ? [[row.raw_academy, row.academy_id] as const, [row.academy, row.academy_id] as const] : [])), [results]);
+  const academyPath = useAcademyPaths([...academyIds.values()]);
   const pick = (change: () => void) => { change(); setShown(PAGE); };
 
   if (loading) return <div className="on-gi min-h-[60rem]" role="status" aria-label={t('common.loading')} />;
@@ -154,7 +162,7 @@ export default function EventResultsSection({ eventSlug, sourceUrls, onReady }: 
           </label>
           <select aria-label={t('results.allBelts')} value={belt} onChange={event => pick(() => setBelt(event.target.value))} className="field">
             <option value="">{t('results.allBelts')}</option>
-            {options.belts.map(value => <option key={value} value={value}>{beltName(value)}</option>)}
+            {options.belts.map(value => <option key={value} value={value}>{beltName(value, t)}</option>)}
           </select>
           <select aria-label={t('results.allGenders')} value={gender} onChange={event => pick(() => setGender(event.target.value))} className="field">
             <option value="">{t('results.allGenders')}</option>
@@ -162,7 +170,7 @@ export default function EventResultsSection({ eventSlug, sourceUrls, onReady }: 
           </select>
           <select aria-label={t('results.allWeights')} value={weight} onChange={event => pick(() => setWeight(event.target.value))} className="field col-span-2 lg:col-span-1">
             <option value="">{t('results.allWeights')}</option>
-            {options.weights.map(value => <option key={value} value={value}>{label(value)}</option>)}
+            {options.weights.map(value => <option key={value} value={value}>{weightName(value, t)}</option>)}
           </select>
         </div>
         <p className="mt-3 text-slate" role="status">{t('results.divisions')}: <strong className="text-ink">{filtered.length}</strong></p>
@@ -170,7 +178,7 @@ export default function EventResultsSection({ eventSlug, sourceUrls, onReady }: 
         <div className="mt-8 grid gap-x-16 gap-y-12 lg:grid-cols-[1fr_20rem] xl:grid-cols-[1fr_22rem]">
           <div className="min-w-0">
             {filtered.length === 0 ? <p className="py-6 text-xl font-bold">{t('results.noMatchingResults')}</p> : (
-              <ul className="grid items-start gap-x-10 md:grid-cols-2">{filtered.slice(0, shown).map(division => <Division key={division.division} division={division} />)}</ul>
+              <ul className="grid items-start gap-x-10 md:grid-cols-2">{filtered.slice(0, shown).map(division => <Division key={division.division} division={division} academyPath={academyPath} />)}</ul>
             )}
             {filtered.length > shown && <button type="button" onClick={() => setShown(count => count + PAGE)} className="btn btn-ink w-full">{t('season.loadMore')} ({filtered.length - shown})</button>}
             <Sources urls={sourceUrls} />
@@ -188,7 +196,9 @@ export default function EventResultsSection({ eventSlug, sourceUrls, onReady }: 
                     </tr></thead>
                     <tbody>{summary.top_academies.slice(0, 10).map(academy => (
                       <tr key={academy.name} className="border-b border-seam">
-                        <td className="py-2.5 pr-3 leading-snug font-bold [overflow-wrap:anywhere]">{academy.name}</td>
+                        <td className="pr-3 leading-snug font-bold [overflow-wrap:anywhere]">{academyPath(academyIds.get(academy.name))
+                          ? <Link to={academyPath(academyIds.get(academy.name))!} className="flex min-h-11 items-center underline-offset-4 hover:underline">{academy.name}</Link>
+                          : <span className="flex min-h-11 items-center">{academy.name}</span>}</td>
                         {[academy.gold, academy.silver, academy.bronze].map((count, i) => <td key={i} className="text-center tabular-nums">{count}</td>)}
                       </tr>
                     ))}</tbody>
@@ -200,7 +210,7 @@ export default function EventResultsSection({ eventSlug, sourceUrls, onReady }: 
                   <h3 className="text-2xl font-extrabold">{t('site.goldsByBelt')}</h3>
                   <ul className="mt-4 space-y-3">{golds.map(([rank, count]) => (
                     <li key={rank} className="grid grid-cols-[5.5rem_1fr_2.5rem] items-center gap-3">
-                      <span className="font-semibold">{beltName(rank)}</span>
+                      <span className="font-semibold">{beltName(rank, t)}</span>
                       <span className="h-4 rounded-sm border border-ink/25" style={{ width: `${(count / mostGolds) * 100}%`, background: { white: '#fff', blue: '#1f57c4', purple: '#6b32b0', brown: '#6f4423', black: '#14161c' }[rank] ?? '#9aa0ab' }} />
                       <span className="text-right font-bold tabular-nums">{count}</span>
                     </li>

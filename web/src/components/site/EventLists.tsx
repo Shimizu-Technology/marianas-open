@@ -1,11 +1,14 @@
 import { useMemo } from 'react';
+import type { CSSProperties } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight } from 'lucide-react';
 import type { Event } from '../../services/api';
 import { usePublicCopy } from '../../hooks/usePublicCopy';
 import { useTranslatedField } from '../../hooks/useTranslatedField';
 import { eventPhase, hasEventResults } from '../../utils/events';
-import { resolveMediaUrl } from '../../utils/images';
+import { ownPicture, resolveMediaUrl } from '../../utils/images';
+import MatDay from './MatDay';
+import { MAT_SEAMS, matLabel } from './matShapes';
 import { EventActions } from './EventActions';
 import { PhaseLabel, Stars, useEventDates } from './ui';
 
@@ -99,11 +102,13 @@ function PastCard({ event }: { event: Event }) {
   const { t } = usePublicCopy();
   const { tf } = useTranslatedField();
   const dates = useEventDates();
-  const photo = resolveMediaUrl(event.hero_image_url);
+  const photo = ownPicture(event);
   return (
-    <li className={photo ? '' : 'border-t-2 border-ink pt-4'}>
+    <li>
       <Link to={`/events/${event.slug}`} className="group block">
-        {photo && <img src={photo} alt="" width={600} height={400} loading="lazy" decoding="async" className="aspect-[3/2] w-full bg-tape object-cover" />}
+        {photo ? <img src={photo.src} alt="" width={600} height={400} loading="lazy" decoding="async" className={`aspect-[3/2] w-full bg-ink ${photo.poster ? 'object-contain' : 'object-cover'}`} /> : (
+          <span className="mat block" style={{ '--mat-seams': MAT_SEAMS } as CSSProperties}><span className="mat-floor card-mat block"><MatDay label={matLabel(event.date, event.end_date)} laid /></span></span>
+        )}
         <span className="mt-3 block text-xl leading-tight font-extrabold underline-offset-4 group-hover:underline">{tf(event, 'name')}</span>
         <span className="mt-1.5 block font-semibold">{dates.long(event)}</span>
         <span className="block leading-snug text-slate">{[tf(event, 'venue_name'), tf(event, 'city')].filter(Boolean).join(', ')}</span>

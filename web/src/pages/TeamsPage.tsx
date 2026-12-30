@@ -81,7 +81,7 @@ export default function TeamsPage() {
         description="Explore BJJ academies and teams competing in Marianas Open tournaments."
         path="/teams"
       />
-      <PageHead tone="on-tape" title={t('academies.title')} intro={everyone > 0 ? t('academies.summary', { count: everyone }) : t('common.loading')}>
+      <PageHead tone="mat" title={t('academies.title')} intro={everyone > 0 ? t('academies.summary', { count: everyone }) : t('common.loading')}>
         <label className="relative mt-7 block max-w-xl">
           <span className="sr-only">{t('academies.search')}</span>
           <Search size={21} className="absolute top-1/2 left-4 -translate-y-1/2" aria-hidden="true" />

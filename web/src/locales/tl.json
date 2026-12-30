@@ -273,7 +273,11 @@
       "blue": "asul",
       "purple": "lila",
       "brown": "kayumanggi",
-      "black": "itim"
+      "black": "itim",
+      "gray": "abo",
+      "yellow": "dilaw",
+      "orange": "kahel",
+      "green": "berde"
     },
     "category": {
       "gi": "Gi",
@@ -921,6 +925,15 @@
     "registrationClosed": "Sarado na ang rehistrasyon",
     "checkAsjjf": "Tingnan sa ASJJF",
     "checkAsjjfGi": "Tingnan sa ASJJF (Gi)",
-    "checkAsjjfNogi": "Tingnan sa ASJJF (No-Gi)"
+    "checkAsjjfNogi": "Tingnan sa ASJJF (No-Gi)",
+    "teen": "Tinedyer",
+    "tba": "Iaanunsyo pa",
+    "rankingsTitle": "Mga Ranking ng Marianas Pro",
+    "rankingsCredit": "{{year}} · Inilathala ng ASJJF",
+    "searchPrompt": "Atleta, koponan, event",
+    "readReport": "Basahin ang ulat ng season {{year}}",
+    "changeFilters": "Baguhin",
+    "seeDivision": "Buksan ang ranking ng {{division}}",
+    "ceremonyAlt": "Mga tagadala ng bandila sa ilalim ng ilaw sa pambungad na seremonya ng Guam Marianas Open 2026."
   }
 }

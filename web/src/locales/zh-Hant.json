@@ -273,7 +273,11 @@
       "blue": "藍帶",
       "purple": "紫帶",
       "brown": "棕帶",
-      "black": "黑帶"
+      "black": "黑帶",
+      "gray": "灰帶",
+      "yellow": "黃帶",
+      "orange": "橙帶",
+      "green": "綠帶"
     },
     "category": {
       "gi": "Gi",
@@ -921,6 +925,15 @@
     "registrationClosed": "報名已截止",
     "checkAsjjf": "前往 ASJJF 查看",
     "checkAsjjfGi": "前往 ASJJF 查看（道服）",
-    "checkAsjjfNogi": "前往 ASJJF 查看（No-Gi）"
+    "checkAsjjfNogi": "前往 ASJJF 查看（No-Gi）",
+    "teen": "青少年",
+    "tba": "待定",
+    "rankingsTitle": "Marianas Pro 排名",
+    "rankingsCredit": "{{year}} · ASJJF 發布",
+    "searchPrompt": "運動員、團隊、賽事",
+    "readReport": "閱讀{{year}}賽季報告",
+    "changeFilters": "變更",
+    "seeDivision": "查看{{division}}排名",
+    "ceremonyAlt": "2026關島馬里亞納公開賽開幕式上，聚光燈下的旗手。"
   }
 }

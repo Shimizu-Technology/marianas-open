@@ -9,6 +9,7 @@ import { MedalCounts } from '../components/site/Medals';
 import { Busy, LoadProblem, PageHead } from '../components/site/ui';
 import { api } from '../services/api';
 import type { Competitor } from '../services/api';
+import { beltName } from '../utils/labels';
 import { formatNumber } from '../utils/numbers';
 
 const COUNTRY_CODE_KEYS: Record<string, string> = {
@@ -33,7 +34,7 @@ function CompetitorRow({ competitor }: { competitor: Competitor }) {
           {competitor.nickname && <span className="block text-slate">&ldquo;{competitor.nickname}&rdquo;</span>}
           {competitor.academy && <span className="block leading-snug text-slate [overflow-wrap:anywhere]">{competitor.academy}</span>}
           <span className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-[0.9375rem]">
-            {competitor.belt_rank && <span className="inline-flex items-center gap-2 font-semibold"><Belt rank={competitor.belt_rank} />{t(`watch.belt.${competitor.belt_rank}`, competitor.belt_rank)}</span>}
+            {competitor.belt_rank && <span className="inline-flex items-center gap-2 font-semibold"><Belt rank={competitor.belt_rank} />{beltName(competitor.belt_rank, t)}</span>}
             <MedalCounts gold={competitor.gold_medals} silver={competitor.silver_medals} bronze={competitor.bronze_medals} />
             <span className="text-slate">{t('site.eventCount', { count: competitor.events_competed })}</span>
           </span>

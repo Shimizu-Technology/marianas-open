@@ -6,7 +6,7 @@ export function selectDivision(divisions: OfficialRankingDivision[], filters: UR
   const byId = divisions.find(d => String(d.id) === filters.get('division_id'));
   if (byId) return byId;
   const matching = (rows: OfficialRankingDivision[], field: 'gender' | 'age_group' | 'belt', requested: string | null, fallback: string) => {
-    const value = rows.find(d => d[field] === requested)?.[field] ?? rows.find(d => d[field].toLowerCase() === fallback.toLowerCase() || (field === 'age_group' && d[field].startsWith('Adult')))?.[field] ?? rows[0]?.[field];
+    const value = rows.find(d => d[field].toLowerCase() === requested?.toLowerCase())?.[field] ?? rows.find(d => d[field].toLowerCase() === fallback.toLowerCase() || (field === 'age_group' && d[field].startsWith('Adult')))?.[field] ?? rows[0]?.[field];
     return rows.filter(d => d[field] === value);
   };
   const genders = matching(divisions, 'gender', filters.get('gender'), 'Male');
@@ -25,7 +25,7 @@ export default function DivisionPicker({ divisions, selected, onChange }: {
     { key: 'age', field: 'age_group', options: divisions.filter(d => d.gender === selected.gender) },
     { key: 'belt', field: 'belt', options: divisions.filter(d => d.gender === selected.gender && d.age_group === selected.age_group) },
   ] as const;
-  return <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+  return <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:gap-5">
     {rows.map(({ key, field, options }) => <label key={key} className={`block min-w-0 font-semibold ${key === 'belt' ? 'col-span-2 sm:col-span-1' : ''}`}>
       <span className="mb-1.5 block">{t(`officialRankings.${key}`)}</span>
       <select value={selected[field]} onChange={e => {

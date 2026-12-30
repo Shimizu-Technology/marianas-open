@@ -6,12 +6,14 @@ import { api } from '../services/api';
 import { invalidateSeasonReportStatus, resetSeasonReportStatusForTests } from '../hooks/useSeasonReportStatus';
 
 const events: never[] = [];
+const translated = vi.hoisted(() => ({ tf: () => '' }));
 vi.mock('../hooks/useApi', () => ({ useEvents: () => ({ events }) }));
 vi.mock('../contexts/OrganizationContext', () => ({ useOrg: () => ({ name: 'Marianas Open', logo_url: null }) }));
-vi.mock('../hooks/useTranslatedField', () => ({ useTranslatedField: () => ({ tf: () => '' }) }));
-vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
+vi.mock('../hooks/useTranslatedField', () => ({ useTranslatedField: () => translated }));
+vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key, i18n: { language: 'en' } }) }));
 vi.mock('./LanguageSwitcher', () => ({ default: () => <button>Language</button> }));
 vi.mock('../services/api', () => ({ api: {
+  getSiteContents: async () => ({}),
   getImpactStatus: async () => ({ visible: false }),
   getSeasonReportStatus: vi.fn(async () => ({ visible: false, latest: null })),
   getCompetitors: async () => ({ competitors: [] }),

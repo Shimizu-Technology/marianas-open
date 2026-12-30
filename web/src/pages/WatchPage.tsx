@@ -95,6 +95,12 @@ export default function WatchPage() {
     });
   }, [videos, search, weightFilter, beltFilter, eventFilter, categoryFilter]);
 
+  // The featured videos are just above, so the library leaves them out until someone searches or filters.
+  const browsing = !search && !weightFilter && !beltFilter && !eventFilter && !categoryFilter;
+  const featured = featuredVideos.slice(0, 5);
+  const others = filteredVideos.filter(video => !featured.includes(video));
+  const library = browsing && others.length > 0 ? others : filteredVideos;
+
   const embedUrl = liveEvent ? extractYouTubeEmbedUrl(liveStreamUrl) : null;
   const clear = () => { setSearch(''); setWeightFilter(''); setBeltFilter(''); setEventFilter(''); setCategoryFilter(''); };
   const card = (video: Video, large = false) => (
@@ -152,7 +158,7 @@ export default function WatchPage() {
               <div className="wrap pt-4 pb-14 lg:pb-20">
                 <h2 className="text-2xl font-extrabold lg:text-3xl">{t('watch.featuredTitle', 'Featured Videos')}</h2>
                 <p className="mt-2 max-w-2xl text-lg text-mist">{t('watch.featuredDesc', 'Catch the latest highlights, full matches, and standout moments from Marianas Open events.')}</p>
-                <div className="mt-7 grid gap-x-5 gap-y-8 sm:grid-cols-2 lg:grid-cols-4">{featuredVideos.slice(0, 5).map((video, i) => card(video, i === 0))}</div>
+                <div className="mt-7 grid gap-x-5 gap-y-8 sm:grid-cols-2 lg:grid-cols-4">{featured.map((video, i) => card(video, i === 0))}</div>
               </div>
             </section>
           )}
@@ -178,12 +184,12 @@ export default function WatchPage() {
                     <FilterSelect value={eventFilter} onChange={setEventFilter} label={t('watch.filterEvent')} allLabel={t('watch.filterAll')} options={eventNames} />
                     <FilterSelect value={categoryFilter} onChange={setCategoryFilter} label={t('watch.filterCategory', 'Category')} allLabel={t('watch.filterAll')} options={['gi', 'no-gi']} displayFn={(v) => t(`watch.category.${v === 'gi' ? 'gi' : 'noGi'}`)} />
                   </div>
-                  {filteredVideos.length === 0 ? (
+                  {library.length === 0 ? (
                     <div className="py-10">
                       <p className="text-xl font-bold">{t('watch.noResults')}</p>
                       <button type="button" className="btn btn-ink mt-5" onClick={clear}>{t('watch.clearFilters')}</button>
                     </div>
-                  ) : <div className="mt-9 grid gap-x-5 gap-y-9 sm:grid-cols-2 lg:grid-cols-3">{filteredVideos.map(video => card(video))}</div>}
+                  ) : <div className="mt-9 grid gap-x-5 gap-y-9 sm:grid-cols-2 lg:grid-cols-3">{library.map(video => card(video))}</div>}
                 </>
               )}
             </div>

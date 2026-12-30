@@ -16,12 +16,14 @@ import EventResultsSection from '../components/EventResultsSection';
 import SEO from '../components/SEO';
 import NotFoundPage from './NotFoundPage';
 import { useEvents } from '../hooks/useApi';
-import { getEventHeroImage, isBrowserPreviewableImage, resolveMediaUrl, getSponsorLogo, normalizeExternalUrl } from '../utils/images';
+import { getEventHeroImage, isBrowserPreviewableImage, ownPicture, resolveMediaUrl, getSponsorLogo, normalizeExternalUrl } from '../utils/images';
 import { useTranslatedField } from '../hooks/useTranslatedField';
 import { useSiteImages, getImageUrl } from '../hooks/useSiteImages';
 import { eventPhase, formatVenueAddress, getCurrentMainEvent, getOfficialResultsLinks, hasEventResults } from '../utils/events';
 import { getPublicImageLabel, isGeneratedImageName } from '../utils/gallery';
 import { getDateLocale } from '../utils/dateLocale';
+import { nameWithoutYear } from '../utils/labels';
+import { useGalleryMix } from '../hooks/useGalleryMix';
 import { useResultCounts } from '../hooks/useResultCounts';
 import { usePostHog } from '../providers/PostHogProvider';
 import type { EventAccommodation, EventTicketOption, EventTravelItem } from '../services/api';
@@ -163,11 +165,11 @@ function Fact({ label, children }: { label: string; children: ReactNode }) {
 }
 
 function Hotel({ hotel }: { hotel: EventAccommodation }) {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const { tf } = useTranslatedField();
   const photo = resolveMediaUrl(hotel.image_url);
   const logo = photo ? null : getSponsorLogo(hotel.hotel_name);
-  const day = (value: string, year?: boolean) => new Date(`${value}T00:00:00`).toLocaleDateString(getDateLocale(i18n.language), { month: 'short', day: 'numeric', ...(year ? { year: 'numeric' } : {}) });
+  const dates = useEventDates();
   return (
     <article className="grid gap-x-14 gap-y-6 lg:grid-cols-2">
       {photo
@@ -180,7 +182,7 @@ function Hotel({ hotel }: { hotel: EventAccommodation }) {
           {hotel.room_types && <Fact label={t('event.roomTypes', 'Rooms')}>{tf(hotel, 'room_types')}</Fact>}
           {hotel.rate_info && <Fact label={t('event.rates', 'Rates')}><strong className="text-ink">{tf(hotel, 'rate_info')}</strong></Fact>}
           {hotel.inclusions && <Fact label={t('event.inclusions', 'Includes')}>{tf(hotel, 'inclusions')}</Fact>}
-          {hotel.check_in_date && hotel.check_out_date && <Fact label={t('event.dates', 'Dates')}>{`${day(hotel.check_in_date)} – ${day(hotel.check_out_date, true)}`}</Fact>}
+          {hotel.check_in_date && hotel.check_out_date && <Fact label={t('event.dates', 'Dates')}>{dates.long({ date: hotel.check_in_date, end_date: hotel.check_out_date })}</Fact>}
           {hotel.booking_code && <Fact label={t('event.promoCode', 'Code')}><strong className="font-mono text-lg text-ink">{hotel.booking_code}</strong></Fact>}
           {splitCommaSeparated(hotel.contact_email).map((email, i) => <Fact key={email} label={i ? '' : t('event.bookingEmails', 'Email')}><a href={`mailto:${email}`} className="flex min-h-11 items-center gap-2 font-semibold text-ink underline sm:min-h-0"><Mail size={17} className="shrink-0" aria-hidden="true" />{email}</a></Fact>)}
           {hotel.contact_phone && <Fact label={t('event.bookingPhone', 'Phone')}><a href={`tel:${hotel.contact_phone.replace(/\s+/g, '')}`} className="flex min-h-11 items-center gap-2 font-semibold text-ink underline sm:min-h-0"><Phone size={17} className="shrink-0" aria-hidden="true" />{hotel.contact_phone}</a></Fact>}
@@ -210,6 +212,7 @@ export default function EventDetailPage() {
   }, [events, slug]);
   const { events: countedEvents, loading: resultsLoading } = useResultCounts(selectedEvents);
   const mainEvent = countedEvents[0] ?? null;
+  const mix = useGalleryMix(mainEvent?.slug, (mainEvent?.gallery_images_count ?? 0) > 0);
   const { placements: sponsorPlacements, error: placementsError, retry: retryPlacements } = useSponsorPlacements(mainEvent?.id, Boolean(mainEvent));
   const [readyResultsSlug, setReadyResultsSlug] = useState<string | null>(null);
   const onResultsReady = useCallback((eventSlug: string) => setReadyResultsSlug(eventSlug), []);
@@ -371,16 +374,17 @@ export default function EventDetailPage() {
     || displayTravelItems.length > 0
     || displayVisaItems.length > 0
     || activeAccommodations.length > 0;
-  const galleryImages = (mainEvent?.event_gallery_images ?? [])
+  const uploaded = [...(mainEvent.event_gallery_images ?? [])].filter(image => image.active).sort((a, b) => a.sort_order - b.sort_order);
+  const galleryImages = (mix?.length ? mix : mix ? uploaded : [])
     .map(image => {
       const src = image.thumbnail_url || (isBrowserPreviewableImage(image.content_type) ? image.image_url : null);
       return { image, src: resolveMediaUrl(src) };
     })
-    .filter(({ image, src }) => image.active && src)
-    .sort((a, b) => a.image.sort_order - b.image.sort_order)
+    .filter(({ src }) => src)
     .map(({ image, src }) => ({
       id: image.id,
       src: src || '',
+      large: resolveMediaUrl(image.large_url) || src || '',
       alt: image.alt_text && !isGeneratedImageName(image.alt_text) ? image.alt_text : getPublicImageLabel(image) || eventName,
       caption: getPublicImageLabel(image),
     }));
@@ -391,7 +395,7 @@ export default function EventDetailPage() {
     : t('event.shareText');
 
   const eventDefaultImage = getImageUrl(siteImages, 'event_default', '', 0) || null;
-  const heroImageUrl = getEventHeroImage(mainEvent?.slug || 'marianas-open-2026', mainEvent?.hero_image_url ?? null, eventDefaultImage);
+  const heroImageUrl = ownPicture(mainEvent)?.src ?? getEventHeroImage(mainEvent?.slug || 'marianas-open-2026', mainEvent?.hero_image_url ?? null, eventDefaultImage);
   const canonicalPath = mainEvent?.slug
     ? `/events/${mainEvent.slug}`
     : slug
@@ -469,6 +473,9 @@ export default function EventDetailPage() {
   };
 
   const month = dates.monthParts(mainEvent);
+  // The mat already says the year in large letters.
+  const matTitle = nameWithoutYear(eventName, mainEvent.date);
+  const twoDays = !!mainEvent.end_date && mainEvent.end_date !== mainEvent.date;
   const mapUrl = mainEvent.latitude && mainEvent.longitude
     ? `https://maps.google.com/?q=${mainEvent.latitude},${mainEvent.longitude}`
     : `https://maps.google.com/?q=${encodeURIComponent(mainEvent.venue_address ? `${mainEvent.venue_address}, ${eventCity}, ${eventCountry}` : `${eventVenueName} ${eventCity} ${eventCountry}`)}`;
@@ -484,7 +491,12 @@ export default function EventDetailPage() {
     <Link to={`/events/${mainEvent.slug}/gallery`} className="btn btn-outline">{t('season.viewGallery')} ({galleryImagesCount.toLocaleString(getDateLocale(i18n.language))})</Link>
   );
 
-  const gallerySection = galleryImages.length > 0 ? (
+  // A finished event opens on a photo of its own. Without one it opens on the mat, with its date.
+  const hasPhotos = galleryImagesCount > 0 && (!mix || galleryImages.length > 0);
+  const opensOnPhoto = isCompleted && hasPhotos;
+  const opening = opensOnPhoto && galleryImages.length > 8 ? 1 : 0;
+  const preview = mix ? galleryImages.slice(opening, opening + 8) : [];
+  const gallerySection = hasPhotos ? (
     <section id="gallery" className="on-ink band" aria-label={t('season.gallery')}>
       <div className="wrap">
         <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-3">
@@ -493,7 +505,8 @@ export default function EventDetailPage() {
         </div>
       </div>
       <div className="mt-7 grid grid-cols-2 gap-1 lg:grid-cols-4">
-        {galleryImages.map(img => (
+        {!mix && Array.from({ length: Math.min(8, galleryImagesCount) }, (_, i) => <div key={i} className="aspect-[3/2] bg-ink-2" />)}
+        {preview.map(img => (
           <Link key={img.id} to={`/events/${mainEvent.slug}/gallery?photo=${img.id}`} className="block aspect-[3/2] overflow-hidden bg-ink-2">
             <img src={img.src} alt={img.alt} loading="lazy" decoding="async" className="size-full object-cover" />
           </Link>
@@ -502,38 +515,42 @@ export default function EventDetailPage() {
     </section>
   ) : null;
 
+  const finishedLinks = (hasEventResults(mainEvent) || galleryLink) && (
+    <div className="mt-6 flex flex-wrap gap-3">
+      {hasEventResults(mainEvent) && <a href="#results" className="btn btn-line">{t('results.viewResults')}</a>}
+      {galleryLink}
+    </div>
+  );
+
   const awaitingResults = isCompleted && hasEventResults(mainEvent) && readyResultsSlug !== mainEvent.slug;
 
   return (
     <>
       <SEO title={seoTitle} description={seoDescription} path={canonicalPath} image={heroImageUrl} type="website" structuredData={eventSchema ? [eventSchema] : []} />
 
-      {isCompleted ? (
-        <PhotoOpening src={heroImageUrl}>
+      {opensOnPhoto ? (
+        <PhotoOpening src={galleryImages[0]?.large}>
             <PhaseLabel phase={phase} className="text-line" />
             <h1 className="display event-title mt-2" style={{ '--fit': fitWords(eventName, 10) } as CSSProperties}><Unbroken text={eventName} /></h1>
             {facts}
             <Stars count={eventStars} className="mt-3 text-line" />
-            <div className="mt-6 flex flex-wrap gap-3">
-              {hasEventResults(mainEvent) && <a href="#results" className="btn btn-line">{t('results.viewResults')}</a>}
-              {galleryLink}
-            </div>
+            {finishedLinks}
         </PhotoOpening>
       ) : (
         <section className="mat" style={{ '--mat-seams': MAT_SEAMS } as CSSProperties}>
-          <div className="mat-floor event-mat">
+          <div className="mat-floor event-mat" data-range={twoDays}>
             <div className="event-mat-copy">
               <p className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[1.1875rem] text-line"><PhaseLabel phase={phase} /><Stars count={eventStars} /></p>
-              <h1 className={`display event-title mt-2 ${isCancelled ? 'line-through' : ''}`} style={{ '--fit': fitWords(eventName, 10) } as CSSProperties}><Unbroken text={eventName} /></h1>
+              <h1 className={`display event-title mt-2 ${isCancelled ? 'line-through' : ''}`} style={{ '--fit': fitWords(matTitle, 10) } as CSSProperties}><Unbroken text={matTitle} /></h1>
               {eventTagline && <p className="mt-3 text-xl font-bold">{eventTagline}</p>}
               {facts}
-              {!isCancelled && hasPrizes && <p className="mt-3 text-[1.1875rem] font-extrabold text-line">{hasCashPrizes ? (prizePoolDisplay || t('event.totalPrizePool')) : hasTripPackages ? t('event.tripPackages', 'Trip Packages to Guam') : prizePoolDisplay}</p>}
+              {!isClosed && hasPrizes && <p className="mt-3 text-[1.1875rem] font-extrabold text-line">{hasCashPrizes ? (prizePoolDisplay || t('event.totalPrizePool')) : hasTripPackages ? t('event.tripPackages', 'Trip Packages to Guam') : prizePoolDisplay}</p>}
               {isCancelled ? (
                 <div className="mt-5 max-w-xl">
                   <p className="text-lg">{t('season.cancelledDescription')}</p>
                   <Link to="/calendar" className="btn btn-line mt-5">{t('hero.learnMore')}</Link>
                 </div>
-              ) : (
+              ) : isCompleted ? finishedLinks : (
                 <>
                   <Registration event={mainEvent} className="mt-6" />
                   <div className="mt-3 flex flex-wrap gap-3">
@@ -792,9 +809,9 @@ export default function EventDetailPage() {
         </>}
 
         {(sponsorPlacements.length > 0 || placementsError) && (
-          <section className="on-gi band">
+          <section className="on-gi py-12 lg:py-16">
             <div className="wrap">
-              <SectionTitle className="mb-9">{t('home.sponsorsSectionHeading')}</SectionTitle>
+              <h2 className="mb-6 text-2xl font-extrabold">{t('home.sponsorsSectionHeading')}</h2>
               {placementsError && <SponsorPlacementsError retry={retryPlacements} />}
               <SponsorTiers placements={sponsorPlacements} event />
             </div>

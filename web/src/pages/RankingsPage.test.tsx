@@ -35,7 +35,8 @@ describe('official rankings', () => {
   it('defaults to Male Adult Black, preserves published points and ties, and links only matched identities', async () => {
     setup();
     expect(screen.getByText('Loading official rankings…')).toBeTruthy();
-    await screen.findByRole('heading', { name: 'Official ASJJF Marianas Pro Ranking 2026' });
+    await screen.findByRole('heading', { name: 'Marianas Pro Rankings' });
+    await screen.findByText('2026 · Published by ASJJF');
     await screen.findAllByText('Matched Athlete');
     expect((screen.getByLabelText('Gender') as HTMLSelectElement).value).toBe('Male');
     expect((screen.getByLabelText('Age group') as HTMLSelectElement).value).toBe('Adult 18');
@@ -50,6 +51,17 @@ describe('official rankings', () => {
     expect(screen.getByRole('link', { name: 'View on ASJJF' }).getAttribute('href')).toBe(list.source_url);
     expect(screen.getByText(/Last synced:/)).toBeTruthy();
     expect(screen.queryByText(/calculated|formula|Fighter Ranking Points/i)).toBeNull();
+  });
+
+  it('folds the filters behind one row that names the division shown', async () => {
+    setup();
+    await screen.findAllByText('Matched Athlete');
+    const summary = screen.getByRole('button', { name: /Gi · Individual · Male · Adult 18 · Black/ });
+    expect(summary.getAttribute('aria-expanded')).toBe('false');
+    fireEvent.click(summary);
+    expect(summary.getAttribute('aria-expanded')).toBe('true');
+    fireEvent.change(screen.getByLabelText('Gender'), { target: { value: 'Female' } });
+    await screen.findByRole('button', { name: /Female · Adult 18 · Blue/ });
   });
 
   it('cascades gender and age to valid belts and restores filters through browser history', async () => {
@@ -73,7 +85,7 @@ describe('official rankings', () => {
     await screen.findAllByText('Matched Athlete');
     expect(officialRankingsApi.getDivisions).toHaveBeenLastCalledWith(4, expect.any(AbortSignal));
     expect(officialRankingsApi.getEntries).toHaveBeenLastCalledWith(4, 15, 1, expect.any(AbortSignal));
-    expect(screen.getByRole('heading', { name: 'Official ASJJF Marianas Pro Ranking 2025' })).toBeTruthy();
+    expect(screen.getByText('2025 · Published by ASJJF')).toBeTruthy();
     expect((screen.getByLabelText('Gender') as HTMLSelectElement).value).toBe('Female');
   });
 

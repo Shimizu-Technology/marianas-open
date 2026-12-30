@@ -129,6 +129,7 @@
 
 .site :where(a, button, input, select, textarea, summary, [tabindex]):focus-visible { outline: 3px solid var(--color-mat); outline-offset: 3px; }
 .site :is(.on-ink, .mat, .on-photo) :where(a, button, input, select, summary, [tabindex]):focus-visible { outline-color: var(--color-line); }
+.site .mat-head :where(a, button, [tabindex]):focus-visible { outline-color: #fff; }
 
 body:has(.site) { background: var(--color-ink); }
 .nav-link { display: inline-flex; min-height: 2.75rem; align-items: center; gap: 0.25rem; padding-inline: 0.7rem; font-size: 1rem; font-weight: 650; white-space: nowrap; }
@@ -170,52 +171,71 @@ body:has(.site) { background: var(--color-ink); }
   transition-duration: 180ms, 160ms;
   transition-timing-function: ease-in, linear;
 }
+/* Two days share the room of one: --room tiles wide from --start, and as tall as that makes them. */
+.mat-range { --size: min(0.75, var(--room, 8.16) / var(--dots)); --tile: calc(var(--mat-unit) * var(--size)); position: absolute; top: calc(var(--mat-unit) * 2.5 - var(--tile) * 2.5); left: calc(var(--mat-unit) * var(--start, -0.58)); }
+.card-mat { padding: calc(var(--tile) * 0.5) var(--tile); }
 @media (prefers-reduced-motion: reduce) {
   .mat-tile, .btn, .textlink > svg { transition: none; }
 }
 
 /* The season on the mat. Everything snaps to the tile grid, so the laid numerals meet the seams. */
 .season-mat { display: grid; grid-template-columns: repeat(var(--cols), var(--tile)); align-content: start; }
+.season-mat-name { grid-column: 1 / -1; display: grid; padding: 1rem 1.125rem 0; }
+.season-mat-name > * { grid-area: 1 / 1; display: flex; min-height: 2.75rem; flex-wrap: wrap; align-items: center; column-gap: 0.3em; font-size: 1.1875rem; line-height: 1.25; font-weight: 800; }
+.season-mat-name a { display: inline-flex; min-height: 2.75rem; align-items: center; }
+.season-mat-label { display: inline-flex; align-items: center; gap: 0.3em; color: var(--color-line); }
 .season-mat-month {
   grid-column: 2 / -1;
   display: flex;
-  height: calc(var(--tile) * 2);
+  height: calc(var(--tile) * 1.5);
   align-items: end;
   column-gap: 0.3em;
   padding-bottom: calc(var(--tile) * 0.22);
   font-size: calc(var(--tile) * 0.78 * var(--fit, 1));
   white-space: nowrap;
 }
+/* Two days start at the page margin, so the month above them does too. */
+.season-mat[data-range='true'] .season-mat-month { margin-left: calc(var(--tile) * -0.58); }
 .season-mat-day { grid-column: 2 / span 7; height: calc(var(--tile) * 5); }
-.season-mat-stops { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(var(--across, 3), minmax(0, 1fr)); gap: 2px; margin-top: var(--tile); background: var(--color-ink); }
+.season-mat-stops { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(var(--across, 3), minmax(0, 1fr)); gap: 2px; background: var(--color-ink); }
 .season-mat-stop { min-height: 4rem; padding: 0.5rem 0.75rem 0.5rem 1.125rem; background: var(--color-ink-2); color: #fff; text-align: left; overflow-wrap: anywhere; transition: background-color 160ms linear, color 160ms linear; }
 /* With three across on a phone a range such as APR 24–25 needs every pixel. */
 @container (max-width: 30rem) { .season-mat-stops[data-across='3'] .season-mat-stop { padding-inline: 0.75rem 0.25rem; } }
 .season-mat-stop[aria-pressed='true'] svg { color: inherit; }
 .season-mat-stop[aria-pressed='true'] { background: var(--color-line); color: var(--color-ink); }
-.season-mat-info { grid-column: 1 / -1; display: grid; padding: 1.75rem 1.125rem 2.5rem; background: color-mix(in srgb, var(--color-mat) 88%, transparent); }
+.season-mat-info { grid-column: 1 / -1; display: grid; padding: 1.25rem 1.125rem 1.5rem; }
 .season-mat-info > * { grid-area: 1 / 1; }
 @media (hover: hover) { .season-mat-stop:not([aria-pressed='true']):hover { background: var(--color-ink-3); } }
-/* Tablets: the numerals leave half the mat free, so the stop's details sit there. */
+/* From tablets up the numerals leave half the mat free, so the stop's details sit there under its month. */
+@container (min-width: 44rem) {
+  .season-mat-name > * { display: block; font-size: 1.625rem; line-height: 1.15; }
+  .season-mat-label { display: flex; margin-bottom: 0.25rem; font-size: 1.1875rem; }
+  .season-mat-name a { display: inline; min-height: 0; }
+  .season-mat-dot { display: none; }
+}
 @container (min-width: 44rem) and (max-width: 63.99rem) {
-  .season-mat { grid-template-rows: calc(var(--tile) * 2) auto auto; }
-  .season-mat > .season-mat-month { grid-column: 2 / span 8; grid-row: 1; }
-  .season-mat-day { grid-row: 2; }
-  .season-mat-info { grid-column: 10 / -1; grid-row: 1 / span 2; padding: calc(var(--tile) * 1.1) 1.5rem 0 0; background: none; }
-  .season-mat-stops { grid-row: 3; }
+  .season-mat { grid-template-rows: calc(var(--tile) * 2) auto 1fr auto; }
+  .season-mat > .season-mat-month { grid-column: 2 / span 8; grid-row: 1; height: auto; }
+  .season-mat[data-range='true'] .season-mat-month { margin-left: calc(var(--tile) * -0.42); }
+  .season-mat-day { --room: 7.9; --start: -0.42; grid-row: 2 / span 2; }
+  .season-mat-name { grid-column: 10 / -1; grid-row: 1 / span 2; padding: calc(var(--tile) * 1.1) 1.5rem 0 0; }
+  .season-mat-info { grid-column: 10 / -1; grid-row: 3; padding: 0.5rem 1.5rem 1.5rem 0; }
+  .season-mat-stops { grid-row: 4; }
 }
 @container (min-width: 64rem) {
-  .season-mat { grid-template-rows: calc(var(--tile) * 2) auto auto; }
-  .season-mat > .season-mat-month, .season-mat-info { padding-left: max(2rem, (100cqw - 80rem) / 2 + 2rem); }
-  .season-mat > .season-mat-month { grid-column: 1 / span 11; grid-row: 1; font-size: calc(var(--tile) * 1.02 * var(--fit, 1)); }
-  .season-mat-day { grid-column: 13 / span 7; grid-row: 1 / span 2; margin-top: var(--tile); }
-  .season-mat-info { grid-column: 1 / span 11; grid-row: 2; min-height: calc(var(--tile) * 5); padding-block: 0.5rem 0; padding-right: 1rem; background: none; }
-  .season-mat-stops { grid-row: 3; grid-template-columns: repeat(var(--wide), minmax(0, 1fr)); margin-top: 0; }
+  .season-mat { grid-template-rows: calc(var(--tile) * 2) auto 1fr auto; }
+  .season-mat > .season-mat-month, .season-mat-name, .season-mat-info { padding-left: max(2rem, (100cqw - 80rem) / 2 + 2rem); }
+  .season-mat > .season-mat-month { grid-column: 1 / span 11; grid-row: 1; height: auto; margin-left: 0; font-size: calc(var(--tile) * 1.02 * var(--fit, 1)); }
+  .season-mat-day { --room: 8.4; --start: -0.7; grid-column: 13 / span 7; grid-row: 1 / span 3; margin-top: var(--tile); }
+  .season-mat-name { grid-column: 1 / span 11; grid-row: 2; padding-block: 0.5rem 0; padding-right: 1rem; }
+  .season-mat-name > * { font-size: 2.125rem; }
+  .season-mat-info { grid-column: 1 / span 11; grid-row: 3; min-height: calc(var(--tile) * 3.4); padding-block: 0.75rem 1.5rem; padding-right: 1rem; }
+  .season-mat-stops { grid-row: 4; grid-template-columns: repeat(var(--wide), minmax(0, 1fr)); }
   .season-mat-stop { min-height: 5.5rem; padding: 0.75rem 1.5rem; }
   .season-mat-stop[data-edge='true'] { padding-left: max(2rem, (100cqw - 80rem) / 2 + 2rem); }
 }
 @container (min-width: 100rem) {
-  .season-mat > .season-mat-month, .season-mat-info { grid-column: 1 / span 14; }
+  .season-mat > .season-mat-month, .season-mat-name, .season-mat-info { grid-column: 1 / span 14; }
   .season-mat > .season-mat-month { font-size: calc(var(--tile) * 0.92 * var(--fit, 1)); }
   .season-mat-day { grid-column: 16 / span 7; }
 }
@@ -250,7 +270,8 @@ body:has(.site) { background: var(--color-ink); }
 
 @layer components {
 .field { min-height: 3.25rem; width: 100%; min-width: 0; border-radius: 4px; border: 2px solid #8791b3; background-color: #fff; color: var(--color-ink); padding-inline: 0.75rem; font-size: 1.0625rem; font-weight: 600; }
-select.field { padding-inline: 0.625rem 0.25rem; font-size: 1rem; }
+/* Safari gives an untouched menu its own height, so the menu is drawn here, arrow included. */
+select.field { appearance: none; height: 3.25rem; padding-inline: 0.75rem 2rem; font-size: 1rem; text-overflow: ellipsis; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='m1.5 1.5 4.5 4.5 4.5-4.5' fill='none' stroke='%230b1233' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 0.75rem center; background-size: 0.75rem; }
 .field::placeholder { font-weight: 400; color: var(--color-slate); opacity: 1; }
 }
 
@@ -275,14 +296,25 @@ select.field { padding-inline: 0.625rem 0.25rem; font-size: 1rem; }
 }
 
 /* ---- Event page opening ---- */
-.event-title { font-size: calc(clamp(2.25rem, 1.3rem + 4.4vw, 5rem) * var(--fit, 1)); }
+.event-title { text-wrap: balance; font-size: calc(clamp(2.25rem, 1.3rem + 4.4vw, 5rem) * var(--fit, 1)); }
 @media (min-width: 64rem) { .photo-open .event-title { font-size: calc(clamp(2.25rem, 1rem + 2.8vw, 4.25rem) * var(--fit, 1)); } }
 .event-mat { background-position: left bottom; }
 .event-mat-copy { padding: 1.75rem 1.125rem 0.5rem; }
 .event-mat-date { padding: 0 0 var(--tile) var(--tile); }
+/* Two days fill the mat from margin to margin, and the month starts where they start. */
+.event-mat[data-range='true'] .event-mat-date { --start: 0; --room: 8.16; padding-left: calc(var(--tile) * 0.42); }
+.event-mat[data-range='true'] .mat-day { height: calc(var(--tile) * 2.9); }
+.event-mat[data-range='true'] .mat-range { top: 0.25rem; }
 @media (min-width: 40rem) { .event-mat-copy { padding-inline: 2rem; } }
+@container (min-width: 40rem) and (max-width: 63.99rem) {
+  .event-mat[data-range='true'] .event-mat-date { --room: 12.84; padding-left: calc(var(--tile) * 0.58); }
+  .event-mat[data-range='true'] .mat-day { height: calc(var(--tile) * 4); }
+}
 @container (min-width: 64rem) {
   .event-mat { display: grid; grid-template-columns: 1fr calc(var(--tile) * 8); align-items: end; }
   .event-mat-copy { align-self: center; padding: 3.5rem 2rem 3.5rem max(2rem, (100cqw - 80rem) / 2 + 2rem); }
   .event-mat-date { padding-left: 0; }
+  .event-mat[data-range='true'] { grid-template-columns: 1fr calc(var(--tile) * 9); }
+  .event-mat[data-range='true'] .event-mat-date { --room: 8.4; padding-left: 0; }
+  .event-mat[data-range='true'] .mat-day { height: calc(var(--tile) * 3.2); }
 }
